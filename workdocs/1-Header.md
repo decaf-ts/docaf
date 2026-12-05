@@ -1,4 +1,4 @@
-[![Banner](./workdocs/assets/Banner.png)](https://decaf-ts.github.io/docaf/)
+[![Banner](./workdocs/assets/decaf-logo.svg)](https://decaf-ts.github.io/docaf/)
 ## docaf
 
 Documentation generation for the Decaf ecosystem, built on Decaf models and shared by
