@@ -1,8 +1,8 @@
-<nav class="docs-toc" aria-label="On this page">
-  @if (title) {
-    <h2 class="docs-toc-title">{{ title }}</h2>
-  }
-  @if (entries.length) {
+@if (entries.length) {
+  <nav class="docs-toc" aria-label="On this page">
+    @if (title) {
+      <h2 class="docs-toc-title">{{ title }}</h2>
+    }
     <ul class="docs-toc-list">
       @for (item of entries; track $index) {
         <li class="docs-toc-item" [class.docs-toc-nested]="(item.level ?? 2) > 2">
@@ -14,5 +14,5 @@
         </li>
       }
     </ul>
-  }
-</nav>
+  </nav>
+}

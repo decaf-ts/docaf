@@ -282,6 +282,21 @@ export class DocComponentPreviewModel extends DocsModel {
   @column()
   @uielement("")
   @prop()
+  storybookFile?: string;
+
+  @column()
+  @uielement("")
+  @prop()
+  storybookExport?: string;
+
+  @column()
+  @uielement("")
+  @prop()
+  iframeUrl?: string;
+
+  @column()
+  @uielement("")
+  @prop()
   @list(String)
   controls: string[] = [];
 

@@ -1,0 +1,75 @@
+@if (isRenderable) {
+  <section class="docs-storybook" aria-label="Storybook story">
+    <header class="docs-storybook-header">
+      <div class="docs-storybook-heading">
+        <h2>{{ title }}</h2>
+        <p class="docs-storybook-meta">
+          <span class="docs-storybook-badge">Storybook</span>
+          <code>{{ storyName }}</code>
+          @if (storybookFile) {
+            <span class="docs-storybook-file">{{ storybookFile }}</span>
+          }
+        </p>
+      </div>
+      <div class="docs-storybook-actions">
+        @if (iframeUrl) {
+          <button
+            type="button"
+            class="docs-storybook-action"
+            (click)="toggleExpanded()"
+            [attr.aria-pressed]="expanded"
+          >
+            {{ expanded ? "Collapse" : "Expand" }}
+          </button>
+          <a
+            class="docs-storybook-action docs-storybook-open"
+            [attr.href]="iframeUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open in Storybook
+          </a>
+        }
+      </div>
+    </header>
+    @if (!iframeUrl) {
+      <p class="docs-storybook-missing" role="status">
+        Storybook URL is not configured for this story.
+        <span>Pass <code>--storybook-url</code> when building the docs, or add an <code>@storybook-iframe</code> URL.</span>
+      </p>
+    } @else {
+      <div class="docs-storybook-frame" [class.docs-storybook-expanded]="expanded">
+        @if (loading) {
+          <p class="docs-storybook-loading" role="status">Loading story…</p>
+        }
+        @if (error) {
+          <p class="docs-storybook-error" role="alert">{{ error }}</p>
+        }
+        @if (sameOrigin) {
+          <iframe
+            [src]="safeIframeUrl"
+            [attr.title]="iframeTitle"
+            sandbox="allow-scripts"
+            referrerpolicy="no-referrer"
+            loading="lazy"
+            (load)="onLoad()"
+            (error)="onError()"
+          ></iframe>
+        } @else {
+          <iframe
+            [src]="safeIframeUrl"
+            [attr.title]="iframeTitle"
+            sandbox="allow-scripts allow-same-origin"
+            referrerpolicy="no-referrer"
+            loading="lazy"
+            (load)="onLoad()"
+            (error)="onError()"
+          ></iframe>
+        }
+      </div>
+      <p class="docs-storybook-hint">
+        Story id <code>{{ storyId }}</code>
+      </p>
+    }
+  </section>
+}

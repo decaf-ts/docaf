@@ -36,6 +36,7 @@ import {
   DocsSectionEntry,
   DocsSourceView,
   DocsSourceViewEntry,
+  DocsStorybookView,
   DocsTableOfContentsView,
   DocsTutorialView,
 } from "./views/DocsViews";
@@ -357,11 +358,15 @@ export class DocsPageService {
 
     if (page.kind === "component") {
       const preview = await this.previewFor(page);
+      const storybook = await this.storybookFor(page);
       return new DocsComponentLayout({
         kind: page.kind,
         breadcrumbs,
         header,
         preview: new DocsPreviewView({ preview }),
+        storybook: new DocsStorybookView({
+          preview: storybook ?? this.storybookPlaceholder(page),
+        }),
         sections,
         related,
       });
@@ -702,7 +707,7 @@ export class DocsPageService {
         title: page.title,
         framework: "unknown",
         entry: page.uid,
-        kind: "native",
+        kind: "none",
         initialProps: {},
         controls: [],
         events: [],
@@ -710,7 +715,11 @@ export class DocsPageService {
 
     const previews = await this.database.componentPreviews.select().execute();
     const preview = previews
-      .filter((candidate) => candidate.componentUid === component.uid)
+      .filter(
+        (candidate) =>
+          candidate.componentUid === component.uid &&
+          candidate.kind !== "storybook"
+      )
       .sort(byOrderThenUid)[0];
     const properties = (
       await this.database.componentProperties.select().execute()
@@ -722,6 +731,44 @@ export class DocsPageService {
     ).filter((event) => event.componentUid === component.uid);
 
     return this.previewEntry(component, preview, properties, events);
+  }
+
+  private async storybookFor(
+    page: DocPageModel
+  ): Promise<DocsPreviewEntry | undefined> {
+    const component = await this.componentForPage(page);
+    if (!component) return undefined;
+    const previews = await this.database.componentPreviews.select().execute();
+    const preview = previews
+      .filter(
+        (candidate) =>
+          candidate.componentUid === component.uid &&
+          candidate.kind === "storybook"
+      )
+      .sort(byOrderThenUid)[0];
+    if (!preview) return undefined;
+    const properties = (
+      await this.database.componentProperties.select().execute()
+    )
+      .filter((property) => property.componentUid === component.uid)
+      .sort(byOrderThenUid);
+    const events = (
+      await this.database.componentEvents.select().execute()
+    ).filter((event) => event.componentUid === component.uid);
+    return this.previewEntry(component, preview, properties, events);
+  }
+
+  private storybookPlaceholder(page: DocPageModel): DocsPreviewEntry {
+    return {
+      uid: `storybook:${page.uid}`,
+      title: page.title,
+      framework: "unknown",
+      entry: page.uid,
+      kind: "none",
+      initialProps: {},
+      controls: [],
+      events: [],
+    };
   }
 
   private previewEntry(
@@ -757,10 +804,13 @@ export class DocsPageService {
         `${component.name} preview`,
       framework: preview?.framework ?? component.framework,
       entry: preview?.entry ?? component.uid,
-      kind: preview?.kind ?? "native",
+      kind: preview?.kind ?? "none",
       initialProps,
       controls,
       events: events.map((event) => event.name),
+      storybookFile: preview?.storybookFile,
+      storybookExport: preview?.storybookExport,
+      iframeUrl: preview?.iframeUrl,
     };
   }
 

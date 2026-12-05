@@ -43,6 +43,13 @@ const SOURCE_OPTIONS = [
   "--extractors",
   "--theme",
   "--layout",
+  "--storybook-url",
+  "--storybook-allow",
+  "--logo",
+  "--title",
+  "--nav-link",
+  "--tracking-code",
+  "--static-files",
 ];
 
 const TARGET_OPTIONS = [

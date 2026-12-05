@@ -74,6 +74,7 @@ const PAGE_KINDS = new Set([
   "enum",
   "module",
   "namespace",
+  "event",
   "external",
   "mixin",
   "tutorial",

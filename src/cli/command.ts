@@ -22,6 +22,7 @@ interface TargetOptions {
 interface CommanderSourceOptions {
   snapshotDir?: string;
   layout?: string | string[];
+  navLink?: string | string[];
 }
 
 interface BuildCommandOptions extends DocsCliOptions, TargetOptions, CommanderSourceOptions {
@@ -100,7 +101,14 @@ function addSourceOptions(command: Command): Command {
     .option("--plugins <names...>", "TDS-compatible plugin names (compatibility only)")
     .option("--extractors <names...>", "Component extractors", ["angular"])
     .option("--theme <name>", "TDS-compatible theme name (compatibility only)")
-    .option("--layout <mappings...>", "TDS-compatible layout mappings (compatibility only)");
+    .option("--layout <mappings...>", "TDS-compatible layout mappings (compatibility only)")
+    .option("--storybook-url <url>", "Hosted Storybook base URL (https) used to compose iframe URLs")
+    .option("--storybook-allow <origins...>", "Allowed https origins for explicit @storybook-iframe URLs")
+    .option("--logo <path>", "Logo image path or URL consumed by the renderer")
+    .option("--title <title>", "Site title override (defaults to the project name)")
+    .option("--nav-link <links...>", 'Header navigation links as "label=url" pairs')
+    .option("--tracking-code <code>", "Tracking snippet injected into the generated index.html")
+    .option("--static-files <paths...>", "Files or directories copied verbatim into the generated site");
 }
 
 function addTargetOptions(command: Command): Command {
@@ -138,6 +146,13 @@ function toCliOptions(options: BuildCommandOptions): DocsCliOptions {
     extractors: options.extractors,
     theme: options.theme,
     layouts: options.layout,
+    storybookUrl: options.storybookUrl,
+    storybookAllow: options.storybookAllow,
+    logo: options.logo,
+    title: options.title,
+    navLinks: options.navLink,
+    trackingCode: options.trackingCode,
+    staticFiles: options.staticFiles,
     renderer: options.renderer,
     output: options.output,
     baseHref: options.baseHref,

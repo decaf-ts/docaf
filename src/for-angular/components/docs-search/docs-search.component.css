@@ -1,14 +1,55 @@
 .docs-search {
   position: relative;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--docs-space-4, 1rem);
+}
+.docs-search-field {
+  position: relative;
+  display: block;
+}
+.docs-search-icon {
+  position: absolute;
+  inset-inline-start: 0.6rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--docs-muted, #5c6775);
+  pointer-events: none;
 }
 .docs-search-input {
   width: 100%;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--docs-border, #d7dbe0);
-  border-radius: 0.55rem;
-  background: var(--docs-surface, #f7f8fa);
+  box-sizing: border-box;
+  padding: 0.5rem 0.7rem 0.5rem 2rem;
+  border: 1px solid var(--docs-border-strong, #cbd2db);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-bg, #ffffff);
+  color: var(--docs-text, #1b232d);
   font: inherit;
+  font-size: var(--docs-text-sm, 0.8125rem);
+  transition: border-color var(--docs-motion, 120ms ease);
+}
+.docs-search-input::placeholder {
+  color: var(--docs-muted, #5c6775);
+}
+.docs-search-input:focus {
+  border-color: var(--docs-accent, #2f6feb);
+}
+.docs-search-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  color: var(--docs-muted, #5c6775);
+  font-size: var(--docs-text-xs, 0.75rem);
+}
+.docs-search-clear {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--docs-accent, #2f6feb);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .docs-search-results {
   list-style: none;
@@ -17,24 +58,24 @@
 }
 .docs-search-result {
   padding: 0.45rem 0;
-  border-bottom: 1px solid var(--docs-border, #d7dbe0);
+  border-bottom: 1px solid var(--docs-border, #e3e6eb);
+}
+.docs-search-result:last-child {
+  border-bottom: 0;
 }
 .docs-search-result a {
   font-weight: 600;
   text-decoration: none;
+  color: var(--docs-accent, #2f6feb);
 }
 .docs-search-kind {
   margin-inline-start: 0.4rem;
-  color: var(--docs-muted, #5f6b7a);
-  font-size: 0.75rem;
+  color: var(--docs-muted, #5c6775);
+  font-size: var(--docs-text-xs, 0.75rem);
   text-transform: uppercase;
 }
 .docs-search-summary {
   margin: 0.2rem 0 0;
-  color: var(--docs-muted, #5f6b7a);
-  font-size: 0.82rem;
-}
-.docs-search-empty {
-  color: var(--docs-muted, #5f6b7a);
-  font-size: 0.82rem;
+  color: var(--docs-muted, #5c6775);
+  font-size: var(--docs-text-sm, 0.8125rem);
 }

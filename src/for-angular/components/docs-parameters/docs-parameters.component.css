@@ -1,19 +1,22 @@
 .docs-parameters {
-  margin: 1rem 0;
+  margin: var(--docs-space-4, 1rem) 0;
   overflow-x: auto;
 }
 .docs-parameters-title {
   margin: 0 0 0.5rem;
-  font-size: 0.95rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--docs-muted, #5c6775);
 }
 .docs-parameters-table td {
-  font-size: 0.87rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
 }
 .docs-parameter-name code {
   font-weight: 600;
 }
 .docs-optional {
-  color: var(--docs-accent, #1f5fbf);
+  color: var(--docs-accent, #2f6feb);
 }
 .docs-table-wrap {
   min-width: 0;

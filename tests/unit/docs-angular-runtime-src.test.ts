@@ -11,12 +11,18 @@ jest.mock("@angular/core", () => {
     Input: decorator,
     Output: decorator,
     ViewChild: decorator,
+    HostListener: decorator,
     InjectionToken,
   };
 });
 
 jest.mock("@angular/common", () => ({
   CommonModule: class CommonModule {},
+}));
+
+jest.mock("@angular/platform-browser", () => ({
+  DomSanitizer: class DomSanitizer {},
+  SafeResourceUrl: class SafeResourceUrl {},
 }));
 
 jest.mock("@angular/router", () => ({

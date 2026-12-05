@@ -142,7 +142,7 @@ const COMPONENTS = componentFiles().map(componentSource);
 
 describe("dedicated docs Angular component sources", () => {
   it("ships one dedicated component per folder", () => {
-    expect(COMPONENTS).toHaveLength(33);
+    expect(COMPONENTS).toHaveLength(34);
     expect(new Set(COMPONENTS.map((component) => component.file)).size).toBe(
       COMPONENTS.length
     );
@@ -174,7 +174,7 @@ describe("dedicated docs Angular component sources", () => {
   it("uses hash-safe RouterLink bindings in every routed component", () => {
     for (const component of COMPONENTS) {
       if (!component.importsRouterLink) continue;
-      expect(component.template).toContain("[routerLink]");
+      expect(component.template).toMatch(/\[routerLink\]|routerLink\s*=\s*["']\//);
       expect(component.template).not.toMatch(/href\s*=\s*["']#/);
       if (/\banchor\b/.test(component.template))
         expect(component.template).toContain("[fragment]");

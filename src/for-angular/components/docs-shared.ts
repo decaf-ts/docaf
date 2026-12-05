@@ -737,6 +737,14 @@ export function renderMarkdown(source: string): string {
         index += 1;
       }
       if (index < lines.length) index += 1;
+      if (/^mermaid$/i.test(language)) {
+        output.push(
+          `<pre class="docs-mermaid" data-mermaid="true"><code class="language-mermaid">${escapeHtml(
+            body.join("\n")
+          )}</code></pre>`
+        );
+        continue;
+      }
       output.push(
         `<pre class="docs-code"><code>${
           highlightCode(body.join("\n"), language)
@@ -783,7 +791,7 @@ export function renderMarkdown(source: string): string {
         index += 1;
       }
       output.push(
-        `<div class="docs-table-wrap"><table class="docs-table"><thead><tr>${headers
+        `<div class="docs-table-wrap" tabindex="0" role="region" aria-label="Table"><table class="docs-table"><thead><tr>${headers
           .map((header) => `<th>${renderInline(header)}</th>`)
           .join("")}</tr></thead><tbody>${rows
           .map(

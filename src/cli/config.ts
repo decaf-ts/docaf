@@ -92,6 +92,73 @@ function assertNonEmpty(
   return value;
 }
 
+function resolveHttpsUrl(
+  value: string | undefined,
+  code: string,
+  label: string
+): string | undefined {
+  const trimmed = assertNonEmpty(value, code, `${label} must be a non-empty https URL.`);
+  if (trimmed === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw configError(code, `${label} must be a valid https URL.`);
+  }
+  if (url.protocol !== "https:") {
+    throw configError(code, `${label} must use https.`);
+  }
+  return trimmed.replace(/\/$/, "");
+}
+
+function resolveOrigins(
+  values: string | string[] | undefined,
+  code: string
+): string[] {
+  const entries = asList(values) ?? [];
+  const origins = new Set<string>();
+  for (const entry of entries) {
+    let url: URL;
+    try {
+      url = new URL(entry);
+    } catch {
+      throw configError(code, `Storybook origin "${entry}" must be a valid https origin.`);
+    }
+    if (url.protocol !== "https:") {
+      throw configError(code, `Storybook origin "${entry}" must use https.`);
+    }
+    origins.add(url.origin);
+  }
+  return [...origins].sort();
+}
+
+function resolveNavLinks(
+  values: string | string[] | undefined
+): Array<{ label: string; url: string }> {
+  const entries = asList(values) ?? [];
+  const links: Array<{ label: string; url: string }> = [];
+  for (const entry of entries) {
+    const separator = entry.indexOf("=");
+    if (separator <= 0) {
+      throw configError(
+        "DOCAF_CONFIG_CUSTOMIZATION",
+        `Navigation link "${entry}" must be in "label=url" form.`
+      );
+    }
+    const label = entry.slice(0, separator).trim();
+    const url = entry.slice(separator + 1).trim();
+    if (!label || !url) {
+      throw configError(
+        "DOCAF_CONFIG_CUSTOMIZATION",
+        `Navigation link "${entry}" must be in "label=url" form.`
+      );
+    }
+    links.push({ label, url });
+  }
+  links.sort((a, b) => a.label.localeCompare(b.label));
+  return links;
+}
+
 function readPackageManifest(
   directory: string
 ): { name?: string; version?: string } {
@@ -240,6 +307,38 @@ export function resolveDocsConfig(
     );
   }
 
+  const storybookUrl = resolveHttpsUrl(
+    options.storybookUrl,
+    "DOCAF_CONFIG_STORYBOOK",
+    "--storybook-url"
+  );
+  const storybookOrigins = resolveOrigins(
+    options.storybookAllow,
+    "DOCAF_CONFIG_STORYBOOK"
+  );
+  if (storybookUrl) {
+    const baseOrigin = new URL(storybookUrl).origin;
+    if (!storybookOrigins.includes(baseOrigin))
+      storybookOrigins.push(baseOrigin);
+    storybookOrigins.sort();
+  }
+
+  const customization = {
+    logo: assertNonEmpty(
+      options.logo,
+      "DOCAF_CONFIG_CUSTOMIZATION",
+      "--logo must be a non-empty path or URL."
+    ),
+    title: assertNonEmpty(
+      options.title,
+      "DOCAF_CONFIG_CUSTOMIZATION",
+      "--title must be a non-empty string."
+    ),
+    navLinks: resolveNavLinks(options.navLinks),
+    trackingCode: options.trackingCode,
+    staticFiles: asList(options.staticFiles) ?? [],
+  };
+
   const tsconfigPath = path.resolve(
     root,
     options.tsconfig ?? "./tsconfig.json"
@@ -291,6 +390,11 @@ export function resolveDocsConfig(
     publisher: {
       includePrivate: options.includePrivate ?? false,
     },
+    storybook: {
+      url: storybookUrl,
+      origins: storybookOrigins,
+    },
+    customization,
     storage: {
       snapshotDirectory,
       snapshotPath: path.join(snapshotDirectory, snapshotFile),
@@ -367,6 +471,8 @@ export function configFingerprint(config: ResolvedDocsConfig): string {
         exclude: config.source.exclude,
       },
       publisher: config.publisher,
+      storybook: config.storybook,
+      customization: config.customization,
       targets: config.targets.map((target) => ({
         renderer: target.renderer,
         routing: target.routing,

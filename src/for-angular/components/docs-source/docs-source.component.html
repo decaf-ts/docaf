@@ -1,12 +1,15 @@
 <section class="docs-source">
+  <a class="docs-source-back" routerLink="/">
+    <span aria-hidden="true">←</span> Back to documentation
+  </a>
   <h2 class="docs-source-title">Source</h2>
   <p class="docs-source-file"><code>{{ displayPath }}</code></p>
   @if (source.repository) {
     <p class="docs-source-repository">
-      <a [attr.href]="source.repository" rel="noopener noreferrer">View repository</a>
+      <a [attr.href]="source.repository" target="_blank" rel="noopener noreferrer">View repository</a>
     </p>
   }
   @if (source.code) {
-    <docs-code [code]="source.code" [language]="'ts'"></docs-code>
+    <docs-code [code]="source.code" [language]="'ts'" [lineNumbers]="true"></docs-code>
   }
 </section>

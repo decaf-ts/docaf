@@ -112,6 +112,14 @@ export interface DocsConfig {
     directory?: string;
   };
 
+  customization?: {
+    logo?: string;
+    title?: string;
+    navLinks?: Array<{ label: string; url: string }>;
+    trackingCode?: string;
+    staticFiles?: string[];
+  };
+
   /**
    * Renderer-specific configuration sections.
    *

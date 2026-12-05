@@ -1,6 +1,6 @@
 .docs-tutorial {
-  max-width: 52rem;
-  color: #273444;
+  max-width: var(--docs-content-max, 72ch);
+  color: var(--docs-text, #1b232d);
   line-height: 1.7;
 }
 .docs-tutorial :first-child {
@@ -10,20 +10,21 @@
 .docs-tutorial h2,
 .docs-tutorial h3 {
   line-height: 1.25;
-  margin-top: 2rem;
+  margin-top: var(--docs-space-6, 2rem);
+  color: var(--docs-text-strong, #0c1219);
 }
 .docs-tutorial code {
-  background: var(--docs-surface, #f7f8fa);
-  border: 1px solid var(--docs-border, #d7dbe0);
-  border-radius: 0.3rem;
+  background: var(--docs-surface, #f6f7f9);
+  border: 1px solid var(--docs-border, #e3e6eb);
+  border-radius: var(--docs-radius-sm, 4px);
   padding: 0.05rem 0.3rem;
 }
 .docs-tutorial pre {
   overflow: auto;
   padding: 0.9rem;
-  border-radius: 0.5rem;
-  background: var(--docs-surface, #f7f8fa);
-  border: 1px solid var(--docs-border, #d7dbe0);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-surface, #f6f7f9);
+  border: 1px solid var(--docs-border, #e3e6eb);
 }
 :host ::ng-deep .docs-table-wrap {
   min-width: 0;

@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, HostListener } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
@@ -8,6 +8,9 @@ import { DocsBlockBase } from "../docs-block-base";
  * @summary Native target of the "docs.layout.body" element: renders the
  * sidebar, the table of contents, and the page content layout (the first
  * "docs.layout.*" child that is not the site/body layout itself) side by side.
+ * Below 1000px the sidebar becomes a keyboard-operable off-canvas drawer with a
+ * toggle button, a dismissible scrim, and Escape-to-close; the TOC collapses to
+ * an inline list below the content.
  * @component DocsBodyLayoutComponent
  * @example
  * <docs-body-layout [value]="bodyLayout"></docs-body-layout>
@@ -23,6 +26,8 @@ import { DocsBlockBase } from "../docs-block-base";
   styleUrl: "./docs-body-layout.component.css",
 })
 export class DocsBodyLayoutComponent extends DocsBlockBase {
+
+  sidebarOpen = false;
 
   get sidebarBlock() {
     return this.child(DocsElements.SIDEBAR);
@@ -44,4 +49,16 @@ export class DocsBodyLayoutComponent extends DocsBlockBase {
     );
   }
 
+  toggleSidebar(): void {
+    this.sidebarOpen = !this.sidebarOpen;
+  }
+
+  closeSidebar(): void {
+    this.sidebarOpen = false;
+  }
+
+  @HostListener("document:keydown.escape")
+  onEscape(): void {
+    this.closeSidebar();
+  }
 }

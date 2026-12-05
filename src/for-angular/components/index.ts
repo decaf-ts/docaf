@@ -26,6 +26,7 @@ export * from "./docs-source/docs-source.component";
 export * from "./docs-related/docs-related.component";
 export * from "./docs-component/docs-component.component";
 export * from "./docs-preview/docs-preview.component";
+export * from "./docs-storybook/docs-storybook.component";
 export * from "./docs-site-layout/docs-site-layout.component";
 export * from "./docs-body-layout/docs-body-layout.component";
 export * from "./docs-class-page/docs-class-page.component";

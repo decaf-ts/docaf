@@ -37,6 +37,7 @@ export const DocsElements = {
   CODE: "docs.code",
   COMPONENT: "docs.component",
   PREVIEW: "docs.preview",
+  STORYBOOK: "docs.storybook",
   SEARCH: "docs.search",
   SOURCE: "docs.source",
   TUTORIAL: "docs.tutorial",
@@ -66,6 +67,7 @@ export const DocsElements = {
   SOURCE_VIEW: "docs.source.view",
   COMPONENT_VIEW: "docs.component.view",
   PREVIEW_VIEW: "docs.preview.view",
+  STORYBOOK_VIEW: "docs.storybook.view",
   SEARCH_ENTRIES: "docs.search.entries",
   TUTORIAL_CONTENT: "docs.tutorial.content",
 } as const;

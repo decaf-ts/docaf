@@ -7,6 +7,10 @@
 
 #include "./workdocs/6-Related.md"
 
+#include "./workdocs/6a-BetterDocsCompatibility.md"
+
+#include "./workdocs/6b-DocafExtras.md"
+
 #include "./workdocs/7-Social.md"
 
 #include "./workdocs/99-Footer.md"

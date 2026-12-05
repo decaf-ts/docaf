@@ -20,6 +20,17 @@ const OVERFLOW_SLICE = path.join(
   ROOT,
   "tests/fixtures/overflow-regression/src"
 );
+const STORYBOOK_FIXTURE = path.join(ROOT, "tests/fixtures/storybook");
+const STORYBOOK_ROOTS = [
+  "decorators.ts",
+  "base.component.ts",
+  "derived.component.ts",
+  "widget.component.ts",
+  "iframe.component.ts",
+].map((file) => path.join(STORYBOOK_FIXTURE, file));
+const STORYBOOK_ORIGIN = "https://stories.example.test";
+const STORYBOOK_IFRAME_URL =
+  `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`;
 const DOCAF_SOURCE = path.join(ROOT, "src");
 const INDEXED_SYMBOL_PROBES: readonly (readonly [string, string])[] = [
   ["DocsPreviewComponent", "component"],
@@ -110,23 +121,34 @@ function staticServer(directory: string) {
 
 async function buildApp(
   name: string,
-  sourceDirectory: string,
-  options: { baseHref?: string } = {}
+  roots: string | readonly string[],
+  options: {
+    baseHref?: string;
+    storybookUrl?: string;
+    storybookOrigins?: readonly string[];
+  } = {}
 ): Promise<{
   baseUrl: string;
   output: string;
   snapshot: any;
   close: () => Promise<void>;
 }> {
+  const rootNames = typeof roots === "string" ? [roots] : [...roots];
+  const projectRoot =
+    typeof roots === "string" ? roots : path.dirname(rootNames[0]);
   const output = path.join(ROOT, `tmp/e2e-angular-docs-${name}`);
   const snapshotPath = path.join(ROOT, `tmp/e2e-${name}-snapshot.json`);
   await fs.mkdir(path.dirname(snapshotPath), { recursive: true });
   const database = new DocsDatabase();
   const compiler = new DocumentationCompiler({
     project: PROJECT,
-    rootNames: [sourceDirectory],
+    rootNames,
     database,
     snapshot: { id: `e2e-${name}`, sourceRevision: "local" },
+    ...(options.storybookUrl ? { storybookUrl: options.storybookUrl } : {}),
+    ...(options.storybookOrigins
+      ? { storybookOrigins: [...options.storybookOrigins] }
+      : {}),
   });
   const result = await compiler.build(database);
   await fs.writeFile(
@@ -139,12 +161,15 @@ async function buildApp(
     configuration: "development",
   });
   const context = {
-    projectRoot: sourceDirectory,
+    projectRoot,
     snapshotPath,
     outputDirectory: output,
     config: {
       project: { name: PROJECT.name },
       output: { baseHref: options.baseHref ?? "/" },
+      ...(options.storybookOrigins
+        ? { storybook: { origins: [...options.storybookOrigins] } }
+        : {}),
     },
     components: result.extraction.components,
     previews: [],
@@ -249,12 +274,37 @@ async function assertDedicatedSourceBlock(
   };
 }
 
+async function openDocsDrawer(
+  page: any,
+  viewport: { width: number; height: number }
+): Promise<void> {
+  if (viewport.width > 1000) return;
+  const toggle = page.locator(".docs-drawer-toggle").first();
+  await toggle.waitFor({ state: "visible", timeout: 5000 });
+  await toggle.click();
+  await page
+    .locator(".docs-nav")
+    .first()
+    .waitFor({ state: "visible", timeout: 5000 });
+}
+
+async function closeDocsDrawer(page: any): Promise<void> {
+  const open = page.locator(".docs-body-layout.docs-sidebar-open").first();
+  if ((await open.count()) === 0) return;
+  await page.keyboard.press("Escape");
+  await page
+    .locator(".docs-body-layout.docs-sidebar-open")
+    .first()
+    .waitFor({ state: "detached", timeout: 5000 });
+}
+
 async function assertResponsiveDocsNavigation(
   page: any,
   route: string,
   viewport: { width: number; height: number }
 ): Promise<Evidence> {
   await page.goto(route, { waitUntil: "networkidle" });
+  await openDocsDrawer(page, viewport);
   const nav = page.locator(".docs-nav").first();
   await nav.waitFor({ state: "visible", timeout: 5000 });
   const link = page
@@ -305,10 +355,12 @@ async function assertNarrowViewportContainment(
   expectedHeading?: string
 ): Promise<Evidence> {
   await page.goto(route, { waitUntil: "networkidle" });
+  await openDocsDrawer(page, NARROW_VIEWPORT);
   await page
     .locator(".docs-nav")
     .first()
     .waitFor({ state: "visible", timeout: 15000 });
+  await closeDocsDrawer(page);
   await page
     .locator(".docs-page")
     .first()
@@ -403,7 +455,7 @@ async function assertNarrowViewportContainment(
       excludedClipped,
       excludedSkipLink,
       tableWraps: measure(".docs-table-wrap"),
-      codeBlocks: measure("pre.docs-code"),
+      codeBlocks: measure(".docs-code-body"),
     };
   });
 
@@ -460,7 +512,7 @@ async function assertNarrowViewportContainment(
   if (requirements.includes("longCode")) {
     assert.ok(
       longCodeBlocks.length > 0,
-      `no pre.docs-code scrolled internally at 390x844; observed: ${JSON.stringify(
+      `no .docs-code-body scrolled internally at 390x844; observed: ${JSON.stringify(
         audit.codeBlocks
       )}`
     );
@@ -490,6 +542,7 @@ async function main(): Promise<void> {
   let browser: any;
   let built: { baseUrl: string; output: string } | undefined;
   let nativeBuilt: { baseUrl: string; output: string } | undefined;
+  let storybookBuilt: { baseUrl: string; output: string } | undefined;
   let fileBuilt: { baseUrl: string; output: string } | undefined;
   let overflowBuilt: { baseUrl: string; output: string } | undefined;
   let docafBuilt:
@@ -502,6 +555,7 @@ async function main(): Promise<void> {
     run: (page: any) => Promise<Evidence>,
     options: {
       allowConsoleErrors?: RegExp[];
+      forbidConsoleErrors?: RegExp[];
       viewport?: { width: number; height: number };
     } = {}
   ): Promise<void> => {
@@ -513,6 +567,15 @@ async function main(): Promise<void> {
     try {
       const evidence = await run(page);
       const allowed = options.allowConsoleErrors ?? [];
+      const forbidden = options.forbidConsoleErrors ?? [];
+      const forbiddenConsoleErrors = errors.consoleErrors.filter((message) =>
+        forbidden.some((pattern) => pattern.test(message))
+      );
+      assert.deepEqual(
+        forbiddenConsoleErrors,
+        [],
+        "forbidden console errors"
+      );
       const unexpectedConsoleErrors = errors.consoleErrors.filter(
         (message) => !allowed.some((pattern) => pattern.test(message))
       );
@@ -540,6 +603,11 @@ async function main(): Promise<void> {
     process.stderr.write("building native-preview docs app\n");
     nativeBuilt = await buildApp("native-preview", NATIVE_PREVIEW);
     apps.push(nativeBuilt);
+    process.stderr.write("building storybook docs app\n");
+    storybookBuilt = await buildApp("storybook", STORYBOOK_ROOTS, {
+      storybookOrigins: [STORYBOOK_ORIGIN],
+    });
+    apps.push(storybookBuilt);
     process.stderr.write("building file-mode docs app\n");
     fileBuilt = await buildApp("file-mode", SLICE, { baseHref: "./" });
     apps.push(fileBuilt);
@@ -1308,6 +1376,88 @@ async function main(): Promise<void> {
         stage: stageText,
         events: eventText,
       };
+    });
+
+    await test("storybook preview renders a sandboxed lazy no-referrer iframe with the configured URL", async (page) => {
+      await page.goto(
+        `${storybookBuilt!.baseUrl}/#/docs/components/CardComponent`,
+        { waitUntil: "domcontentloaded" }
+      );
+      const section = page.locator(".docs-storybook").first();
+      await section.waitFor({ state: "visible", timeout: 10000 });
+      const iframe = section.locator("iframe").first();
+      await iframe.waitFor({ state: "attached", timeout: 10000 });
+      const attributes = await iframe.evaluate((element: Element) => ({
+        sandbox: element.getAttribute("sandbox"),
+        referrerpolicy: element.getAttribute("referrerpolicy"),
+        loading: element.getAttribute("loading"),
+        src: element.getAttribute("src"),
+      }));
+      const storybookOrigin = new URL(STORYBOOK_IFRAME_URL).origin;
+      const docsOrigin = new URL(storybookBuilt!.baseUrl).origin;
+      const expectedSandbox =
+        storybookOrigin === docsOrigin
+          ? "allow-scripts"
+          : "allow-scripts allow-same-origin";
+      assert.equal(
+        attributes.sandbox,
+        expectedSandbox,
+        `unexpected iframe sandbox: ${JSON.stringify(attributes)}`
+      );
+      assert.equal(
+        attributes.referrerpolicy,
+        "no-referrer",
+        `unexpected iframe referrerpolicy: ${JSON.stringify(attributes)}`
+      );
+      assert.equal(
+        attributes.loading,
+        "lazy",
+        `unexpected iframe loading: ${JSON.stringify(attributes)}`
+      );
+      assert.equal(
+        attributes.src,
+        STORYBOOK_IFRAME_URL,
+        `unexpected iframe src: ${JSON.stringify(attributes)}`
+      );
+      assert.equal(
+        await section.locator(".docs-storybook-missing").count(),
+        0,
+        "configured storybook rendered the unconfigured message"
+      );
+      return { url: page.url(), ...attributes };
+    }, {
+      // The positive iframe fixture points at a non-resolvable external host;
+      // the failure is the expected network outcome, not a docs-flow error.
+      allowConsoleErrors: [
+        /stories\.example\.test/,
+        /ERR_NAME_NOT_RESOLVED/,
+        /Failed to load resource/,
+      ],
+      // A bound `sandbox` attribute throws NG0910 at render, so the iframe
+      // never attaches. Never let the network-error allowlist mask it.
+      forbidConsoleErrors: [/NG0910/],
+    });
+
+    await test("storybook preview without a configured URL shows a readable unconfigured state", async (page) => {
+      await page.goto(
+        `${storybookBuilt!.baseUrl}/#/docs/components/WidgetComponent`,
+        { waitUntil: "networkidle" }
+      );
+      const section = page.locator(".docs-storybook").first();
+      await section.waitFor({ state: "visible", timeout: 10000 });
+      const missing = section.locator(".docs-storybook-missing").first();
+      await missing.waitFor({ state: "visible", timeout: 5000 });
+      const text = (await missing.innerText()).trim();
+      assert.ok(
+        text.includes("Storybook URL is not configured"),
+        `unconfigured storybook message missing: ${JSON.stringify(text)}`
+      );
+      assert.equal(
+        await section.locator("iframe").count(),
+        0,
+        "unconfigured storybook rendered an iframe"
+      );
+      return { url: page.url(), message: text };
     });
   } finally {
     if (browser) await browser.close();

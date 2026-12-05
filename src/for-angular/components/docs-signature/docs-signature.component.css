@@ -1,19 +1,21 @@
 .docs-signature-block {
-  margin: 1rem 0 1.5rem;
+  margin: var(--docs-space-3, 0.75rem) 0 var(--docs-space-5, 1.5rem);
 }
 .docs-signature-code {
   margin: 0;
   padding: 0.85rem 1rem;
-  border: 1px solid var(--docs-border, #d7dbe0);
-  border-inline-start: 4px solid var(--docs-accent, #1f5fbf);
-  border-radius: 0.5rem;
-  background: var(--docs-surface, #f7f8fa);
+  border: 1px solid var(--docs-border, #e3e6eb);
+  border-inline-start: 3px solid var(--docs-accent, #2f6feb);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-surface, #f6f7f9);
+  color: var(--docs-text-strong, #0c1219);
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9rem;
+  font-family: var(--docs-font-mono, ui-monospace, monospace);
+  font-size: var(--docs-text-sm, 0.8125rem);
   white-space: pre-wrap;
 }
 .docs-signature-description {
   margin: 0.6rem 0 0;
-  color: var(--docs-muted, #5f6b7a);
+  color: var(--docs-muted, #5c6775);
+  max-width: var(--docs-content-max, 72ch);
 }

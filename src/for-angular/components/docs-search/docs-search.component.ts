@@ -1,4 +1,9 @@
-import { Component } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  ViewChild,
+} from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { DocsBlockBase } from "../docs-block-base";
 
@@ -7,7 +12,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * @summary Native target of the "docs.search" element. Filters the provided
  * search index entries (from the `items`/`value` input) against the typed term,
  * matching entry names and summaries case-insensitively, and renders at most
- * 20 matching entries as links.
+ * 20 matching entries as links. The input is keyboard reachable with `/`, Escape
+ * clears the current term, and the result list announces changes politely.
  * @component DocsSearchComponent
  * @example
  * <docs-search [items]="searchEntries"></docs-search>
@@ -23,6 +29,9 @@ import { DocsBlockBase } from "../docs-block-base";
   styleUrl: "./docs-search.component.css",
 })
 export class DocsSearchComponent extends DocsBlockBase {
+
+  @ViewChild("searchInput")
+  searchInput?: ElementRef<HTMLInputElement>;
 
   term = "";
 
@@ -58,6 +67,34 @@ export class DocsSearchComponent extends DocsBlockBase {
 
   update(value: string): void {
     this.term = value;
+  }
+
+  clear(): void {
+    this.term = "";
+    this.searchInput?.nativeElement.focus();
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      this.clear();
+    }
+  }
+
+  @HostListener("document:keydown", ["$event"])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key !== "/" || event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.isContentEditable ||
+        /^(input|textarea|select)$/i.test(target.tagName))
+    )
+      return;
+    const input = this.searchInput?.nativeElement;
+    if (!input) return;
+    event.preventDefault();
+    input.focus();
   }
 
 }

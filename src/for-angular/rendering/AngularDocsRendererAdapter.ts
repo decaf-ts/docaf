@@ -30,6 +30,7 @@ import {
   DocsSiteLayoutComponent,
   DocsSourceComponent,
   DocsSourcePageComponent,
+  DocsStorybookComponent,
   DocsSymbolComponent,
   DocsTextComponent,
   DocsTocComponent,
@@ -95,6 +96,7 @@ const ELEMENT_COMPONENTS: Record<string, unknown> = {
   [DocsElements.CODE]: DocsCodeComponent,
   [DocsElements.COMPONENT]: DocsComponentMetadataComponent,
   [DocsElements.PREVIEW]: DocsPreviewComponent,
+  [DocsElements.STORYBOOK]: DocsStorybookComponent,
   [DocsElements.SEARCH]: DocsSearchComponent,
   [DocsElements.SOURCE]: DocsSourceComponent,
   [DocsElements.TUTORIAL]: DocsTutorialComponent,
@@ -123,6 +125,7 @@ const ELEMENT_COMPONENTS: Record<string, unknown> = {
   [DocsElements.SOURCE_VIEW]: DocsSourceComponent,
   [DocsElements.COMPONENT_VIEW]: DocsComponentMetadataComponent,
   [DocsElements.PREVIEW_VIEW]: DocsPreviewComponent,
+  [DocsElements.STORYBOOK_VIEW]: DocsStorybookComponent,
   [DocsElements.SEARCH_ENTRIES]: DocsSearchComponent,
   [DocsElements.TUTORIAL_CONTENT]: DocsTutorialComponent,
 };

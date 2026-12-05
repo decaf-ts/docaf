@@ -138,6 +138,12 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
   private readonly packageRoot: string;
   private readonly installTimeoutMs: number;
   private snapshot?: DocsSnapshotV1;
+  private customization?: {
+    logo?: string;
+    title?: string;
+    navLinks: Array<{ label: string; url: string }>;
+    trackingCode?: string;
+  };
 
   constructor(options: AngularDocsBuildTargetOptions = {}) {
     this.configuration = options.configuration ?? "production";
@@ -230,6 +236,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       }
     );
 
+    this.customization = await this.prepareCustomization(context, appDir);
     await this.writeProjectFiles(context, appDir, srcDir, appSourceDir);
     await this.writePreviewModules(
       context,
@@ -373,6 +380,67 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     return this.snapshot;
   }
 
+  private async prepareCustomization(
+    context: DocsBuildContext,
+    appDir: string
+  ): Promise<{
+    logo?: string;
+    title?: string;
+    navLinks: Array<{ label: string; url: string }>;
+    trackingCode?: string;
+  }> {
+    const config = context.config.customization ?? {};
+    const publicDir = path.join(appDir, "public");
+    await fs.mkdir(publicDir, { recursive: true });
+    let logo = config.logo;
+    if (logo) {
+      const candidate = path.isAbsolute(logo)
+        ? logo
+        : path.resolve(context.projectRoot, logo);
+      if (existsSync(candidate)) {
+        const stat = await fs.stat(candidate);
+        if (stat.isFile()) {
+          const fileName = path.basename(candidate);
+          await fs.copyFile(candidate, path.join(publicDir, fileName));
+          logo = fileName;
+        }
+      }
+    }
+    for (const entry of config.staticFiles ?? []) {
+      const candidate = path.isAbsolute(entry)
+        ? entry
+        : path.resolve(context.projectRoot, entry);
+      if (!existsSync(candidate)) continue;
+      const target = path.join(publicDir, path.basename(candidate));
+      await fs.rm(target, { recursive: true, force: true });
+      await fs.cp(candidate, target, { recursive: true });
+    }
+    return {
+      logo,
+      title: config.title,
+      navLinks: config.navLinks ?? [],
+      trackingCode: config.trackingCode,
+    };
+  }
+
+  private storybookOrigins(config: DocsBuildContext["config"]): string[] {
+    const storybook = (
+      config as { storybook?: { origins?: unknown } }
+    ).storybook;
+    const origins = storybook?.origins;
+    if (!Array.isArray(origins)) return [];
+    const normalized: string[] = [];
+    for (const origin of origins) {
+      if (typeof origin !== "string" || !origin.trim().length) continue;
+      try {
+        normalized.push(new URL(origin.trim()).origin);
+      } catch {
+        // Ignore malformed origins; the runtime falls back safely.
+      }
+    }
+    return normalized;
+  }
+
   private async writeProjectFiles(
     context: DocsBuildContext,
     appDir: string,
@@ -382,6 +450,8 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     const snapshot = await this.readSnapshot(context);
     const projectName =
       snapshot.project.name || context.config.project?.name || "Documentation";
+    const customization = this.customization ?? { navLinks: [] };
+    const siteTitle = customization.title || projectName;
     const baseHref = context.config.output?.baseHref ?? "./";
     const sourceRoot = path.join(this.packageRoot, "src");
     const hasSource = existsSync(path.join(sourceRoot, "index.ts"));
@@ -584,22 +654,42 @@ export const routes: Routes = [
 `;
     await this.write(path.join(appSourceDir, "app.routes.ts"), routesFile);
 
+    const storybookOrigins = this.storybookOrigins(context.config);
     const indexHtml = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>${escapeHtml(projectName)}</title>
+    <title>${escapeHtml(siteTitle)}</title>
     <base href="${escapeHtml(baseHref)}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <meta name="description" content="${escapeHtml(
-      projectName
+      siteTitle
     )} documentation" />
     <script>
       globalThis.process = globalThis.process || {
         env: { NODE_ENV: "production" },
       };
+      globalThis.__DOCAF_DOCS_CONFIG__ = ${JSON.stringify({
+        logo: customization.logo ?? null,
+        title: siteTitle,
+        navLinks: customization.navLinks,
+        ...(storybookOrigins.length ? { storybookOrigins } : {}),
+      }).replace(/</g, "\\u003c")};
     </script>
+    <script>
+      (function () {
+        try {
+          var stored = globalThis.localStorage.getItem("docs-theme");
+          if (stored === "light" || stored === "dark") {
+            document.documentElement.setAttribute("data-theme", stored);
+          }
+        } catch (error) {
+          // Storage can be unavailable on file:// and in private contexts.
+        }
+      })();
+    </script>
+    ${customization.trackingCode ?? ""}
   </head>
   <body>
     <docs-root></docs-root>
@@ -673,6 +763,7 @@ export const routes: Routes = [
         (preview) => preview.componentUid === component.uid
       );
       for (const preview of componentPreviews) {
+        if (preview.kind === "storybook") continue;
         for (const key of [preview.entry, preview.uid]) {
           if (key) loaders.set(key, loader);
         }
@@ -1436,6 +1527,294 @@ docs-page-host,
   }
   .dcf-grid-col[class*="dcf-child-"] {
     grid-column: 1 / -1;
+  }
+}
+
+/* ------------------------------------------------------------------------
+ * Minimalist design system (FE-1). Extends the legacy --docs-* tokens with a
+ * light/dark palette, a type scale, a spacing scale, radii, and one focus
+ * ring. Everything below is additive; the earlier rules stay as a fallback so
+ * existing markup keeps rendering even if a token is unavailable.
+ * --------------------------------------------------------------------- */
+:root {
+  color-scheme: light dark;
+  --docs-bg: #ffffff;
+  --docs-bg-elevated: rgba(255, 255, 255, 0.86);
+  --docs-surface: #f6f7f9;
+  --docs-surface-strong: #eef1f5;
+  --docs-border: #e3e6eb;
+  --docs-border-strong: #cbd2db;
+  --docs-text: #1b232d;
+  --docs-text-strong: #0c1219;
+  --docs-muted: #5c6775;
+  --docs-accent: #1f5fbf;
+  --docs-accent-contrast: #ffffff;
+  --docs-accent-soft: #e9f0ff;
+  --docs-danger: #b42318;
+  --docs-code-bg: #0f1722;
+  --docs-code-toolbar: #172131;
+  --docs-code-text: #dbe6f3;
+  --docs-code-border: #26344a;
+  --docs-radius-sm: 4px;
+  --docs-radius: 6px;
+  --docs-radius-lg: 10px;
+  --docs-space-1: 0.25rem;
+  --docs-space-2: 0.5rem;
+  --docs-space-3: 0.75rem;
+  --docs-space-4: 1rem;
+  --docs-space-5: 1.5rem;
+  --docs-space-6: 2rem;
+  --docs-space-7: 3rem;
+  --docs-font-body: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --docs-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --docs-text-xs: 0.75rem;
+  --docs-text-sm: 0.8125rem;
+  --docs-text-md: 0.9375rem;
+  --docs-text-lg: 1.125rem;
+  --docs-text-xl: 1.5rem;
+  --docs-text-2xl: 2rem;
+  --docs-header-height: 3.5rem;
+  --docs-content-max: 72ch;
+  --docs-motion: 120ms ease;
+  --docs-focus-ring: 0 0 0 2px var(--docs-bg), 0 0 0 4px var(--docs-accent);
+  --docs-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --docs-bg: #0e1217;
+    --docs-bg-elevated: rgba(14, 18, 23, 0.88);
+    --docs-surface: #161c24;
+    --docs-surface-strong: #1d242e;
+    --docs-border: #27303b;
+    --docs-border-strong: #3a4655;
+    --docs-text: #d7dde5;
+    --docs-text-strong: #f2f5f8;
+    --docs-muted: #98a3b1;
+    --docs-accent: #7aa2f7;
+    --docs-accent-contrast: #0b1017;
+    --docs-accent-soft: #182538;
+    --docs-danger: #ff8f84;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --docs-bg: #0e1217;
+  --docs-bg-elevated: rgba(14, 18, 23, 0.88);
+  --docs-surface: #161c24;
+  --docs-surface-strong: #1d242e;
+  --docs-border: #27303b;
+  --docs-border-strong: #3a4655;
+  --docs-text: #d7dde5;
+  --docs-text-strong: #f2f5f8;
+  --docs-muted: #98a3b1;
+  --docs-accent: #7aa2f7;
+  --docs-accent-contrast: #0b1017;
+  --docs-accent-soft: #182538;
+  --docs-danger: #ff8f84;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--docs-font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--docs-text);
+  background: var(--docs-bg);
+}
+
+a {
+  color: var(--docs-accent);
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--docs-font-mono);
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--docs-focus-ring);
+  border-radius: var(--docs-radius-sm);
+}
+
+.docs-skip-link {
+  position: fixed;
+  left: -999px;
+  top: 0;
+  z-index: 200;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0 var(--docs-radius) var(--docs-radius) 0;
+  background: var(--docs-bg);
+  color: var(--docs-text-strong);
+  border: 1px solid var(--docs-border);
+}
+
+.docs-skip-link:focus {
+  left: 0;
+  top: 0;
+}
+
+.docs-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--docs-bg-elevated);
+  backdrop-filter: blur(10px) saturate(1.4);
+  border-bottom: 1px solid var(--docs-border);
+}
+
+.docs-site-header-inner {
+  min-height: var(--docs-header-height);
+  padding: 0.35rem 1.5rem;
+}
+
+.docs-site-footer {
+  border-top: 1px solid var(--docs-border);
+  color: var(--docs-muted);
+  background: var(--docs-surface);
+}
+
+.docs-body-layout {
+  padding-top: 1.75rem;
+}
+
+.docs-body-main {
+  max-width: var(--docs-content-max);
+}
+
+.docs-prose,
+.docs-tutorial {
+  color: var(--docs-text);
+}
+
+.docs-section-title,
+.docs-member-group-title,
+.docs-parameters-title,
+.docs-returns-title,
+.docs-related-title,
+.docs-source-title {
+  color: var(--docs-text-strong);
+}
+
+.docs-prose code,
+.docs-tutorial code {
+  background: var(--docs-surface);
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-sm);
+}
+
+.docs-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--docs-text-sm);
+}
+
+.docs-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--docs-surface);
+  color: var(--docs-muted);
+  font-size: var(--docs-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--docs-border-strong);
+}
+
+.docs-table th,
+.docs-table td {
+  border: 0;
+  border-bottom: 1px solid var(--docs-border);
+  padding: 0.5rem 0.65rem;
+  text-align: start;
+  vertical-align: top;
+}
+
+.docs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.docs-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+}
+
+.docs-heading {
+  color: var(--docs-text-strong);
+  scroll-margin-top: calc(var(--docs-header-height) + 0.75rem);
+}
+
+.docs-search-input,
+.docs-preview-control input[type="text"],
+.docs-preview-control input[type="number"] {
+  background: var(--docs-bg);
+  color: var(--docs-text);
+  border: 1px solid var(--docs-border-strong);
+  border-radius: var(--docs-radius);
+}
+
+.docs-search-input::placeholder {
+  color: var(--docs-muted);
+}
+
+.docs-badge {
+  background: var(--docs-accent-soft);
+  color: var(--docs-accent);
+}
+
+.docs-prose a,
+.docs-tutorial a,
+.docs-member-description a,
+.docs-search-summary a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docs-page-error {
+  color: var(--docs-danger);
+}
+
+@media (max-width: 1000px) {
+  .docs-site-header-inner {
+    padding: 0.35rem 1rem;
+  }
+  .docs-body-layout,
+  .docs-body-no-toc {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
 }
 `;

@@ -1,17 +1,17 @@
 .docs-sidebar {
   position: sticky;
-  top: 4.5rem;
-  max-height: calc(100vh - 5rem);
+  top: calc(var(--docs-header-height, 3.5rem) + 0.5rem);
+  max-height: calc(100vh - var(--docs-header-height, 3.5rem) - 1rem);
   overflow: auto;
-  padding: 1rem 1rem 2rem 0;
-  border-inline-end: 1px solid var(--docs-border, #d7dbe0);
-  font-size: 0.9rem;
+  padding: var(--docs-space-3, 0.75rem) var(--docs-space-4, 1rem) var(--docs-space-6, 2rem) 0;
+  border-inline-end: 1px solid var(--docs-border, #e3e6eb);
+  font-size: var(--docs-text-sm, 0.8125rem);
 }
 .docs-sidebar h2 {
-  font-size: 0.78rem;
+  font-size: var(--docs-text-xs, 0.75rem);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--docs-muted, #5f6b7a);
+  color: var(--docs-muted, #5c6775);
   margin: 1.25rem 0 0.5rem;
 }
 @media (max-width: 1000px) {

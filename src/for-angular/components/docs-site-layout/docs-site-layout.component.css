@@ -2,20 +2,25 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background: var(--docs-bg, #ffffff);
+  color: var(--docs-text, #1b232d);
 }
 .docs-site-main {
   flex: 1;
   width: 100%;
 }
 .docs-skip-link {
-  position: absolute;
+  position: fixed;
   left: -999px;
   top: 0;
-  padding: 0.5rem 0.75rem;
-  background: #fff;
-  z-index: 100;
+  z-index: 200;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--docs-border, #e3e6eb);
+  border-radius: 0 var(--docs-radius, 6px) var(--docs-radius, 6px) 0;
+  background: var(--docs-bg, #ffffff);
+  color: var(--docs-text-strong, #0c1219);
+  text-decoration: none;
 }
 .docs-skip-link:focus {
-  left: 0.5rem;
-  top: 0.5rem;
+  left: 0;
 }

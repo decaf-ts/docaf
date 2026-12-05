@@ -6,7 +6,7 @@
           {{ group.label }}
           <span class="docs-member-count">{{ group.members.length }}</span>
         </h3>
-        <div class="docs-table-wrap">
+        <div class="docs-table-wrap" tabindex="0" role="region" [attr.aria-label]="group.label + ' table'">
           <table class="docs-table docs-member-table">
             <thead>
               <tr>

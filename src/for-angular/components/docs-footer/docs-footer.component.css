@@ -1,8 +1,21 @@
+:host {
+  display: block;
+}
 .docs-site-footer {
-  border-top: 1px solid var(--docs-border, #d7dbe0);
-  margin-top: 3rem;
-  padding: 1.25rem 1.5rem;
-  color: var(--docs-muted, #5f6b7a);
-  font-size: 0.85rem;
+  border-top: 1px solid var(--docs-border, #e3e6eb);
+  margin-top: var(--docs-space-7, 3rem);
+  padding: var(--docs-space-5, 1.5rem);
+  color: var(--docs-muted, #5c6775);
+  background: var(--docs-surface, #f6f7f9);
+  font-size: var(--docs-text-sm, 0.8125rem);
+}
+.docs-site-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  max-width: 96rem;
+  margin: 0 auto;
   text-align: center;
 }

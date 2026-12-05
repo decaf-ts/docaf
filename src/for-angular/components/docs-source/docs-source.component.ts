@@ -1,4 +1,5 @@
 import { Component } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { DocsCodeComponent } from "../docs-code/docs-code.component";
 import { asSource } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
@@ -18,6 +19,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-source",
   standalone: true,
   imports: [
+    RouterLink,
     DocsCodeComponent
   ],
   templateUrl: "./docs-source.component.html",

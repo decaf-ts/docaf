@@ -46,8 +46,37 @@ All three subcommands accept the same source and target options.
 | `--extractors <names...>` | `angular` | component extractors |
 | `--theme <name>` | docs stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
+| `--storybook-url <https-url>` | none | Hosted Storybook base URL used to compose `iframe.html?id=<storyId>` preview URLs |
+| `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@storybook-iframe` URLs |
+| `--logo <path-or-url>` | none | Logo image path or URL consumed by the renderer |
+| `--title <text>` | project name | Site/HTML title override |
+| `--nav-link <label=url...>` | none | Header navigation links; repeat the flag for more than one link |
+| `--tracking-code <html>` | none | Snippet injected verbatim into the generated `index.html` head |
+| `--static-files <paths...>` | none | Files or directories copied verbatim into the generated site root |
 
 `--renderer` and `--targets` are mutually exclusive when both are supplied.
+
+### Site customization and Storybook
+
+The customization flags map the BetterDocs `templates["better-docs"]` keys and `templates.default.staticFiles` onto the Angular target:
+
+- `--project-name` sets the published project name;
+- `--title` overrides the HTML title and header title;
+- `--logo` copies a local image into the site root (or uses a URL) and exposes it through `__DOCAF_DOCS_CONFIG__`;
+- `--nav-link "Label=URL"` adds header links, sorted by label;
+- `--tracking-code` injects the snippet into `index.html`;
+- `--static-files` copies files or directories into the public site root.
+
+There is no dedicated `--css` flag. Copy a stylesheet with `--static-files` and link it with `--tracking-code`. There is no generator credit to hide, so `hideGenerator` needs no flag. Search is always generated.
+
+`@storybook` previews use the same component pipeline:
+
+```bash
+decaf docs build --storybook-url https://stories.example.com \
+  --storybook-allow https://stories.example.com
+```
+
+Both Storybook values must be `https`. `--storybook-url` composes iframe URLs for stories that use `@storybook <path>`; `--storybook-allow` restricts explicit `@storybook-iframe` origins. See the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md) for the tag syntax and the [docaf extras guide](./workdocs/6b-DocafExtras.md) for the iframe security contract.
 
 ### Path arguments and trust
 
@@ -121,15 +150,17 @@ recommendation.
 - Renderers: `angular`
 - Component extractors: `angular`
 - Plugins: `typescript`, `category`, `component`, `import-types`, `load`
+- Built-in preview pipeline: native Angular component previews and `@storybook` previews
 - Routing: `hash`
 - Target configuration: `production` or `development`
 
 `--plugins`, `--theme`, and `--layout` are accepted with a compatibility warning and use the
-built-in behavior. Unknown plugin or extractor names are rejected.
+built-in behavior. Unknown plugin or extractor names are rejected. The `@storybook` plugin is
+part of the built-in pipeline and has no separate `--plugins` name.
 
 ## Caching
 
-Extraction and publishing are skipped when the source files, compiler options, project metadata, and publisher settings are unchanged. Target configuration changes do not invalidate extraction, so switching targets or renderer options reuses the existing snapshot.
+Extraction and publishing are skipped when the source files, compiler options, project metadata, and publisher settings are unchanged. Target configuration changes do not invalidate extraction, so switching targets or renderer options reuses the existing snapshot. Customization flags are applied by the Angular target at build time. Storybook URL/origin flags feed extraction but are not part of the cache fingerprint; after changing them, delete `.decaf-docs/build-cache.json` (or change a source file) before rebuilding if you need previews regenerated.
 
 ## Diagnostics
 
@@ -145,6 +176,10 @@ selection codes:
   component extractors
 - `DOCAF_CONFIG_STORAGE_UNSUPPORTED` / `DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED` — unsupported storage
   adapter, snapshot format, or schema version
+- `DOCAF_CONFIG_STORYBOOK` — `--storybook-url` or `--storybook-allow` is not a valid `https`
+  URL/origin
+- `DOCAF_CONFIG_CUSTOMIZATION` — `--logo`, `--title`, or a `--nav-link` value is invalid (links
+  must be `label=url`)
 - `DOCAF_NO_SOURCES` / `DOCAF_SOURCE_MISSING` — no source files matched, or a selected file is
   missing
 - `DOCAF_NO_TARGETS` — no target was selected for the build
@@ -165,6 +200,14 @@ Extraction and publication codes:
 - `DOCAF_COMPONENT_EXTRACTOR_MISSING` — no registered extractor supports the component
 - `DOCAF_LOAD_MISSING` / `DOCAF_LOAD_TRAVERSAL` — a `@load` file is unreadable or escapes the
   allowed documentation root
+- `DOCAF_STORYBOOK_PATH` / `DOCAF_STORYBOOK_TRAVERSAL` — a `@storybook` path is missing,
+  absolute, or escapes the documented source root
+- `DOCAF_STORYBOOK_MISSING` — the referenced story file does not exist
+- `DOCAF_STORYBOOK_URL` — an explicit `@storybook-iframe` value is not an `https` URL
+- `DOCAF_STORYBOOK_ORIGIN` — a `@storybook-iframe` origin is not allowed by
+  `--storybook-allow` or `--storybook-url`
+- `DOCAF_STORYBOOK_COMPONENT_MISSING` (warning) — `@storybook` was used on a class without an
+  extracted `@component`
 
 ## Programmatic use
 

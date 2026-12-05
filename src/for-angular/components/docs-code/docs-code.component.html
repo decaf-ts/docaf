@@ -5,5 +5,10 @@
       {{ copied ? "Copied" : "Copy" }}
     </button>
   </figcaption>
-  <pre class="docs-code"><code [innerHTML]="highlighted"></code></pre>
+  <div class="docs-code-body" tabindex="0" role="region" aria-label="Code sample">
+    @if (lineNumbers) {
+      <pre class="docs-code-gutter" aria-hidden="true"><code>{{ lineNumberText }}</code></pre>
+    }
+    <pre class="docs-code"><code [innerHTML]="highlighted"></code></pre>
+  </div>
 </figure>

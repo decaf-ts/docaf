@@ -130,6 +130,39 @@ export interface DecafDocsConfig {
   };
 
   /**
+   * Storybook hosting settings consumed by the `@storybook` preview pipeline.
+   *
+   * `url` is the hosted Storybook base used to compose iframe URLs from story
+   * ids; `allow` restricts which origins explicit `@storybook-iframe` URLs may
+   * use. Both must be https.
+   */
+  storybook?: {
+    /** Base URL of a hosted Storybook (https). */
+    url?: string;
+    /** Origins allowed for explicit `@storybook-iframe` URLs (https). */
+    allow?: string[];
+  };
+
+  /**
+   * Site customization values the renderer consumes.
+   *
+   * `logo`, `title`, `navLinks`, `trackingCode` and `staticFiles` map to the
+   * BetterDocs `opts` customization keys.
+   */
+  customization?: {
+    /** Logo image path or URL. */
+    logo?: string;
+    /** Site title override. */
+    title?: string;
+    /** Header navigation links. */
+    navLinks?: Array<{ label: string; url: string }>;
+    /** Tracking snippet injected into the generated index.html. */
+    trackingCode?: string;
+    /** Files or directories copied verbatim into the generated site. */
+    staticFiles?: string[];
+  };
+
+  /**
    * Renderer targets to build.
    *
    * Each entry declares one output site; see {@link DecafDocsTargetConfig}. The
@@ -240,6 +273,28 @@ export interface ResolvedDocsConfig {
   publisher: {
     /** Whether private declarations are included in the output. */
     includePrivate: boolean;
+  };
+
+  /** Storybook hosting settings resolved for this run. */
+  storybook: {
+    /** Base URL of a hosted Storybook (https), when configured. */
+    url?: string;
+    /** Allowed origins for explicit `@storybook-iframe` URLs (https). */
+    origins: string[];
+  };
+
+  /** Renderer customization values resolved for this run. */
+  customization: {
+    /** Logo image path or URL, when configured. */
+    logo?: string;
+    /** Site title override, when configured. */
+    title?: string;
+    /** Header navigation links. */
+    navLinks: Array<{ label: string; url: string }>;
+    /** Tracking snippet injected into the generated index.html. */
+    trackingCode?: string;
+    /** Files or directories copied verbatim into the generated site. */
+    staticFiles: string[];
   };
 
   /** Snapshot storage locations resolved for this run. */
@@ -353,6 +408,27 @@ export interface DocsCliOptions {
 
   /** Layout mappings, accepted for TDS §14 compatibility (warning only). */
   layouts?: string | string[];
+
+  /** Base URL of a hosted Storybook used to compose iframe URLs from story ids. */
+  storybookUrl?: string;
+
+  /** Origins allowed for explicit `@storybook-iframe` URLs. */
+  storybookAllow?: string | string[];
+
+  /** Logo image path or URL consumed by the renderer branding slot. */
+  logo?: string;
+
+  /** Site title override; defaults to the project name. */
+  title?: string;
+
+  /** Header navigation links as `label=url` pairs. */
+  navLinks?: string | string[];
+
+  /** Tracking snippet injected into the generated index.html. */
+  trackingCode?: string;
+
+  /** Files or directories copied verbatim into the generated site. */
+  staticFiles?: string | string[];
 }
 
 /**

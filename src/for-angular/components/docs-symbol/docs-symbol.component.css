@@ -1,33 +1,36 @@
 .docs-symbol {
-  margin: 0.5rem 0 1.5rem;
+  margin: 0.25rem 0 var(--docs-space-5, 1.5rem);
 }
 .docs-symbol-kind {
   display: inline-block;
   margin-bottom: 0.4rem;
-  padding: 0.12rem 0.5rem;
+  padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: #eef4ff;
-  color: #1f5fbf;
-  font-size: 0.72rem;
+  background: var(--docs-accent-soft, #e9f0ff);
+  color: var(--docs-accent, #2f6feb);
+  font-size: var(--docs-text-xs, 0.75rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 .docs-symbol-title {
   margin: 0;
-  font-size: 2.15rem;
+  font-size: var(--docs-text-2xl, 2rem);
   line-height: 1.15;
   letter-spacing: -0.025em;
+  color: var(--docs-text-strong, #0c1219);
+  overflow-wrap: anywhere;
 }
 .docs-symbol-category {
   margin: 0.3rem 0 0;
-  color: var(--docs-muted, #5f6b7a);
-  font-size: 0.86rem;
+  color: var(--docs-muted, #5c6775);
+  font-size: var(--docs-text-sm, 0.8125rem);
 }
 .docs-symbol-summary {
-  margin-top: 0.8rem;
-  color: #273444;
-  font-size: 1rem;
+  margin-top: var(--docs-space-3, 0.75rem);
+  color: var(--docs-text, #1b232d);
+  font-size: var(--docs-text-lg, 1.125rem);
+  max-width: var(--docs-content-max, 72ch);
 }
 :host ::ng-deep .docs-table-wrap {
   min-width: 0;

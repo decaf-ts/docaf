@@ -1,0 +1,364 @@
+### docaf Extras
+
+The [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md) covers the migrated
+tag, feature, and configuration surface. This guide covers what docaf adds or defines on its
+own: the complete CLI reference and diagnostics, the snapshot format and determinism rules,
+the Angular renderer architecture, the `@storybook` pipeline, Docker and self-hosting, and
+the programmatic API.
+
+#### CLI reference
+
+`@decaf-ts/docaf` registers a `docs` command group with `@decaf-ts/cli`. Every setting is a
+CLI argument; the CLI never reads or discovers a configuration file.
+
+```bash
+decaf docs init [options]
+decaf docs snapshot [options]
+decaf docs build [options]
+```
+
+| Command | Behavior |
+| --- | --- |
+| `init` | Validates the source selection, resolves paths, and creates the snapshot directory. Never writes a config file. |
+| `snapshot` | Extracts sources, publishes the documentation, and writes the snapshot and build cache. No renderer runs. |
+| `build` | Prepares or reuses a snapshot, then builds each selected renderer target into an isolated staging directory and publishes it atomically. |
+
+All three commands accept the source, customization, and target options below.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `--tsconfig <path>` | `./tsconfig.json` | tsconfig used to compile the documented sources |
+| `--include <patterns...>` | `src/**/*.ts` | Source include globs, space or comma separated |
+| `--exclude <patterns...>` | `**/*.spec.ts **/*.test.ts **/*.d.ts` | Source exclude globs |
+| `--project-name <name>` | `package.json` `name`, else directory name | Project display name |
+| `--project-version <version>` | `package.json` `version` (`auto` resolves the same way) | Project version |
+| `--include-private` | off | Include private declarations |
+| `--snapshot-dir <path>` | `./.decaf-docs` | Snapshot and build-cache directory |
+| `--snapshot-file <name>` | `snapshot.json` | Snapshot file name |
+| `--plugins <names...>` | built-in set | TDS-compatible plugin names (compatibility only) |
+| `--extractors <names...>` | `angular` | Component extractors (only `angular` is implemented) |
+| `--theme <name>` | built-in stylesheet | TDS-compatible theme name (compatibility only) |
+| `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
+| `--storybook-url <https-url>` | none | Hosted Storybook base used to compose iframe URLs from story ids |
+| `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@storybook-iframe` URLs |
+| `--logo <path-or-url>` | none | Brand logo consumed by the header |
+| `--title <text>` | project name | HTML title and header title |
+| `--nav-link <label=url...>` | none | Header navigation links |
+| `--tracking-code <html>` | none | Snippet injected into the generated `index.html` head |
+| `--static-files <paths...>` | none | Files or directories copied verbatim into the site root |
+| `--renderer <renderer>` | `angular` | Target renderer (only `angular` is supported) |
+| `--output <path>` | `./dist/docs-angular` | Target output directory |
+| `--base-href <href>` | `./` | Base href emitted in `index.html` |
+| `--configuration <mode>` | `production` | Angular build configuration (`production` or `development`) |
+| `--routing <strategy>` | `hash` | Routing strategy (only `hash` is supported) |
+| `--targets <list>` | all targets | `build` only: restrict the build to these renderers |
+
+`--renderer` and `--targets` are mutually exclusive. `--plugins`, `--theme`, and `--layout`
+are accepted with a compatibility warning; the built-in BetterDocs plugin set and the
+built-in stylesheet always run. Unknown plugin or extractor names are rejected.
+
+**Path trust.** This is a single-user local developer tool. `--output`, `--tsconfig`,
+`--snapshot-dir`, and `--snapshot-file` are resolved with the operator's privileges and are
+not confined against path traversal; never pass values derived from untrusted input to a
+docs build.
+
+**Caching.** Extraction and publishing are skipped when the source file contents, compiler
+options, project metadata, and publisher settings are unchanged. The cache key is a stable
+fingerprint written with the build cache. Renderer configuration changes do not invalidate
+extraction, so switching target options reuses the snapshot. Customization flags are applied
+by the Angular target at build time. `--storybook-url` and `--storybook-allow` feed
+extraction but are not part of the fingerprint; after changing them, delete
+`.decaf-docs/build-cache.json` (or change a source file) before rebuilding if you need the
+previews regenerated.
+
+**Atomicity.** Each target builds in a staging directory beside its output. Files are moved
+into the output only after the build succeeds; a failed build leaves the previous output
+untouched. The snapshot is written once and is verified before and after target builds; a
+target that mutates it fails with `DOCAF_SNAPSHOT_MUTATED`.
+
+#### Diagnostics
+
+Errors are reported as `DOCAF_*` codes and the command exits with status 1. Warnings do not
+fail the build.
+
+Configuration and selection:
+
+| Code | Meaning |
+| --- | --- |
+| `DOCAF_CONFIG_SOURCE` | Malformed or empty include/exclude globs |
+| `DOCAF_CONFIG_TARGET_INVALID` | Invalid renderer target value (`--output`, `--routing`, `--configuration`, `--base-href`) |
+| `DOCAF_CONFIG_TSCONFIG_MISSING` | `--tsconfig` path does not exist |
+| `DOCAF_CONFIG_TSCONFIG_INVALID` | tsconfig cannot be parsed or converted |
+| `DOCAF_CONFIG_PLUGINS` / `DOCAF_PLUGIN_UNSUPPORTED` | Malformed or unknown plugin names |
+| `DOCAF_CONFIG_EXTRACTORS` / `DOCAF_COMPONENT_EXTRACTOR_UNSUPPORTED` | Malformed or unknown component extractors |
+| `DOCAF_CONFIG_STORAGE_UNSUPPORTED` / `DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED` | Unsupported storage adapter, snapshot format, schema version, or empty file name |
+| `DOCAF_CONFIG_STORYBOOK` | Invalid `--storybook-url` / `--storybook-allow` value (must be `https`) |
+| `DOCAF_CONFIG_CUSTOMIZATION` | Invalid `--logo`, `--title`, or `--nav-link` value |
+| `DOCAF_NO_SOURCES` / `DOCAF_SOURCE_MISSING` | No source matched, or a selected source is missing |
+| `DOCAF_NO_TARGETS` | No target was selected for the build |
+| `DOCAF_RENDERER_UNSUPPORTED` | Renderer is not implemented |
+| `DOCAF_TARGET_NOT_CONFIGURED` | Selection matched no configured target |
+| `DOCAF_CLI_SELECTION_CONFLICT` | `--renderer` and `--targets` used together |
+| `DOCAF_SNAPSHOT_MUTATED` | A renderer modified the published snapshot |
+| `DOCAF_PACKAGE_ROOT` | The docaf package root could not be located; install it or set `DOCAF_PACKAGE_ROOT` |
+
+Extraction and publication:
+
+| Code | Meaning |
+| --- | --- |
+| `DOCAF_TS_<n>` | A TypeScript diagnostic from the documented program |
+| `DOCAF_ANONYMOUS_DECLARATION` | A declaration has no name to document |
+| `DOCAF_IMPORT_TYPE_UNRESOLVED` | An `import("...")` type could not be resolved |
+| `DOCAF_COMPONENT_DECLARATION_MISSING` / `DOCAF_COMPONENT_EXTRACTION_EMPTY` | An `@component` doclet has no class, or the extractor produced nothing |
+| `DOCAF_COMPONENT_EXTRACTOR_MISSING` | No registered extractor supports the component |
+| `DOCAF_LOAD_MISSING` / `DOCAF_LOAD_TRAVERSAL` | A `@load` file is unreadable or escapes the allowed roots |
+| `DOCAF_STORYBOOK_PATH` / `DOCAF_STORYBOOK_TRAVERSAL` | A `@storybook` path is missing, absolute, or escapes the source root |
+| `DOCAF_STORYBOOK_MISSING` | The referenced story file does not exist |
+| `DOCAF_STORYBOOK_URL` | An explicit `@storybook-iframe` value is not an `https` URL |
+| `DOCAF_STORYBOOK_ORIGIN` | A `@storybook-iframe` origin is not allowed by the configured origins |
+| `DOCAF_STORYBOOK_COMPONENT_MISSING` (warning) | `@storybook` was used on a class without an extracted `@component` |
+
+#### Snapshot format and determinism
+
+`.decaf-docs/snapshot.json` is the target-independent contract between extraction and every
+renderer. Its top-level shape is:
+
+```json
+{
+  "schemaVersion": 1,
+  "project": { "name": "widget-kit", "version": "1.0.0" },
+  "build": { "id": "<stable content hash>", "sourceRevision": "<fingerprint>" },
+  "tables": {
+    "doclets": [],
+    "tags": [],
+    "types": [],
+    "parameters": [],
+    "returns": [],
+    "signatures": [],
+    "examples": [],
+    "sources": [],
+    "references": [],
+    "components": [],
+    "componentProperties": [],
+    "componentEvents": [],
+    "componentPreviews": [],
+    "tutorials": [],
+    "pages": [],
+    "sections": [],
+    "routes": [],
+    "links": [],
+    "navigation": [],
+    "search": [],
+    "lookups": [],
+    "layouts": [],
+    "manifests": []
+  }
+}
+```
+
+Every table is a portable array of records keyed by a stable `uid`. Models are encoded with
+per-table codecs; the snapshot contains no model instances and no renderer-specific HTML.
+
+**Determinism.** The same inputs produce a byte-stable snapshot:
+
+- records are sorted by `uid` in every table;
+- object keys are canonicalized (sorted) before hashing and serialization;
+- `build.id` is a stable FNV-1a hash of the canonical table content;
+- navigation, routes, search entries, and preview uids are generated in deterministic order;
+- source paths use forward slashes.
+
+The snapshot is validated on export and on hydration: schema shape, table keys, and
+cross-table references must all resolve. A malformed snapshot raises
+`DocsSnapshotValidationError` rather than producing a partially rendered site.
+
+The companion `.decaf-docs/build-cache.json` stores the input fingerprint, schema version,
+generation timestamp, project identity, snapshot file name, and per-table counts. It is used
+only to decide whether extraction can be reused; it does not change the snapshot contract.
+
+In the browser the runtime hydrates the same snapshot. Under `file://` the Angular build
+reads `assets/docs/snapshot.js` (a global data script); over HTTP it fetches
+`assets/docs/snapshot.json`.
+
+#### Angular renderer architecture
+
+The Angular target builds a standalone static app from the snapshot. It is assembled in
+`<output>/.docaf-angular-app` and then published to the output directory.
+
+- **Generated app.** The target writes an Angular application with hash routing, a
+  `DocsPageHostComponent` wildcard route, the docs runtime providers, the snapshot/i18n data
+  scripts, and a generated preview registry.
+- **Page resolution.** `DocsPageService` resolves a route to a `DocPageModel` and returns the
+  page's nested layout graph. It handles the home page, global page, symbol pages, component
+  pages, tutorial pages, and source pages.
+- **Semantic blocks.** The site is composed from standalone Angular components, one per
+  BetterDocs block: site layout, header, footer, brand, sidebar, navigation tree,
+  breadcrumbs, table of contents, symbol header, signature, members, sections, parameters,
+  returns, examples, source, code, text, search, component, preview, storybook, tutorial, and
+  the page hosts. They live under `src/for-angular/components/`.
+- **Rendering engine.** Components and layouts register with the Decaf rendering engine under
+  semantic tags (`docs.text`, `docs.code`, `docs.members`, `docs.layout.home`,
+  `docs.storybook`, and so on) through `AngularDocsRendererAdapter`. The same tag vocabulary
+  keeps the page model portable across future renderer targets.
+- **Previews.** Native component previews are registered under the `DOCS_ANGULAR_PREVIEWS`
+  token with a generated `preview-registry.ts`. The registry imports the real standalone
+  Angular component when it can, or a synthetic preview component otherwise. Storybook
+  previews are skipped by the native registry and rendered by `docs-storybook`.
+- **File protocol support.** The build rewrites the output for `--base-href ./`: relative
+  asset URLs, a classic script bundle, a history shim for hash routing, and data-script
+  snapshot/i18n payloads. The site works when `index.html` is opened directly from disk.
+- **Styling and accessibility.** The target ships a single docs stylesheet with light and
+  dark tokens, a responsive three-zone layout (sidebar, article, TOC), a slim sticky header,
+  keyboard-operable drawers and search, skip links, labelled scroll regions, and reduced
+  motion handling.
+- **Customization.** `__DOCAF_DOCS_CONFIG__` carries `logo`, `title`, and `navLinks` into the
+  renderer. `trackingCode` is injected into `index.html`, and `staticFiles` are copied into
+  the public site root.
+
+#### `@storybook` pipeline
+
+`@storybook` is a docaf extension, not a BetterDocs feature. It is additive to the component
+pipeline: a class with `@component`, `@example`, and `@storybook` gets both a native preview
+and a Storybook preview.
+
+Tag syntax:
+
+```ts
+/**
+ * @component
+ * @storybook ./widget.stories.ts
+ * @storybook-export Primary
+ * @storybook-iframe https://stories.example.com/iframe.html?id=widget--primary
+ */
+```
+
+`@storybook` takes a relative story file path; `@storybook-export` defaults to `Default`;
+`@storybook-iframe` is the explicit hosted URL escape hatch and must be `https` plus an
+allowed origin. A class can use the file form, the iframe form, or both.
+
+Extraction steps:
+
+1. `ComponentPlugin` extracts the Angular component and its inputs/outputs.
+2. `StorybookPlugin` reads `@storybook`, `@storybook-export`, and `@storybook-iframe`.
+3. The story file is resolved relative to the documented source file and confined to the
+   documented source root. Absolute paths and `..` traversal are rejected.
+4. The story id is derived as `<kebab(file-basename-without-.stories)>--<kebab(export)>`, or
+   taken from the `id` query parameter of an explicit iframe URL.
+5. A `DocComponentPreviewModel` with `kind: "storybook"` is written, `component.previewUids`
+   is updated, and the record is exported to the snapshot.
+
+Iframe security contract:
+
+- `sandbox="allow-scripts allow-same-origin"`;
+- `referrerpolicy="no-referrer"`;
+- `loading="lazy"`;
+- no `allow-top-navigation` and no `allow-popups`;
+- fixed responsive height with an expand/collapse control;
+- loading, error, and "URL not configured" states;
+- an external-open link uses `rel="noopener noreferrer"`.
+
+Configuration:
+
+```bash
+decaf docs build \
+  --storybook-url https://stories.example.com \
+  --storybook-allow https://stories.example.com
+```
+
+`--storybook-url` composes `${base}/iframe.html?id=<storyId>` for stories that do not provide
+an explicit iframe. `--storybook-allow` is the allowlist for `@storybook-iframe` origins; the
+base URL's origin is added automatically. Both must be `https`.
+
+#### Docker and self-hosting
+
+The published image is `ghcr.io/decaf-ts/docaf`. Its entrypoint is `decaf docs`, so the first
+argument is the subcommand.
+
+```bash
+docker run --rm \
+  -v "$PWD:/workspace" \
+  -v "$PWD/dist:/output" \
+  ghcr.io/decaf-ts/docaf:latest \
+  build --tsconfig /workspace/tsconfig.json --include "src/**/*.ts" \
+  --output /output/docs --base-href ./
+```
+
+The mount contract is fixed: `/workspace` holds the project and must be writable because
+docaf writes the snapshot and build cache under the project root; `/output` receives
+generated sites. The image runs as the non-root `node` user. Registry tokens are passed as a
+BuildKit secret, never as a build argument:
+
+```bash
+DOCKER_BUILDKIT=1 docker build \
+  --secret id=TOKEN,env=NPM_TOKEN \
+  -t ghcr.io/decaf-ts/docaf:latest .
+```
+
+The repository ships `bin/docker-smoke.sh`, which builds the image, runs a real
+`decaf docs build` against a throwaway project, and asserts the rendered site and snapshot.
+Image build, registry-token handling, mount permissions, smoke-test variables, CI publishing,
+and the CSP/hosting recommendation are in [DOCKER.md](./DOCKER.md).
+
+**Self-hosting.** This repository documents itself. `npm run docs` composes the README,
+removes the old site, builds docaf, and runs `decaf docs build` with the local package:
+
+```bash
+npm run readme   # compose README.md from workdocs/
+npm run docs     # readme + build + self-hosted API site into docs/
+```
+
+The generated site lives in `docs/` and is published from the repository. The build resolves
+`@decaf-ts/docaf` from the local workspace, not from the registry.
+
+#### Programmatic API
+
+The package exports a framework-neutral pipeline. The main entry points are:
+
+```ts
+import {
+  DocumentationCompiler,
+  DocsPipeline,
+  DecafPublisher,
+  exportDocsSnapshot,
+  hydrateDocsSnapshot,
+  validateDocsSnapshot,
+} from "@decaf-ts/docaf";
+import {
+  createDocsCommand,
+  resolveDocsConfig,
+  resolveDocsInputs,
+  selectTargets,
+  DocsCliOrchestrator,
+} from "@decaf-ts/docaf/cli";
+import { AngularDocsBuildTarget } from "@decaf-ts/docaf/build";
+```
+
+| API | Purpose |
+| --- | --- |
+| `DocsPipeline` | Runs the plugin pipeline over a `ts.Program` and returns the generated store, doclets, program, and diagnostics. |
+| `DocumentationCompiler` | One-call `extract()`, `publish()`, and `build()` entry point; accepts project metadata, source roots or include globs, compiler options, `storybookUrl`, `storybookOrigins`, publisher options (including `tutorials`), database, and snapshot identity. |
+| `DecafPublisher` | Runs prune, sort, signatures, modules, links, tutorials, navigation, pages, search, and persistence over a dataset. |
+| `exportDocsSnapshot` / `hydrateDocsSnapshot` | Serialize a database to `DocsSnapshotV1` and restore it; both validate the snapshot. |
+| `validateDocsSnapshot` | Validates schema shape and cross-table references. |
+| `createDocsCommand` | Builds the `docs` commander command group for a custom CLI host. |
+| `resolveDocsConfig` / `resolveDocsInputs` | Resolve CLI options into a config and select/fingerprint the source files. |
+| `DocsCliOrchestrator` | Runs snapshot or full build mode with caching, staging, and atomic publish. |
+| `AngularDocsBuildTarget` | Prepares and builds the Angular site from a snapshot. |
+
+Example: build a snapshot without the CLI.
+
+```ts
+import { DocumentationCompiler } from "@decaf-ts/docaf";
+
+const compiler = new DocumentationCompiler({
+  project: { name: "widget-kit", version: "1.0.0" },
+  rootNames: ["src"],
+  storybookUrl: "https://stories.example.com",
+  storybookOrigins: ["https://stories.example.com"],
+});
+
+const result = await compiler.build();
+console.log(result.snapshot.build.id, result.pages.length);
+```
+
+The Angular-specific rendering surface is exported from `@decaf-ts/docaf/for-angular`, and
+the UI models and layouts from `@decaf-ts/docaf/ui`.

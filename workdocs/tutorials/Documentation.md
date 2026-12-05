@@ -46,7 +46,11 @@ only those tags produces an empty description.
 | `@example` | Code example; an optional `<caption>Title</caption>` on the first line becomes the caption |
 | `@category name` | Top-level navigation category |
 | `@subcategory name` | Grouping inside a category |
-| `@component` | Marks an Angular component for extraction; requires a supported Angular decorator |
+| `@component` | Marks an Angular component for extraction; requires an `@Component(...)` decorator. React and Vue components are not extracted |
+| `@storybook <path>` | Adds a Storybook preview from a story file relative to the documented source file; the path is confined to the documented source root |
+| `@storybook-export <name>` | Selects the story export; defaults to `Default` |
+| `@storybook-iframe <https-url>` | Uses an explicit hosted Storybook URL; must be `https` and its origin must be allowed by `--storybook-allow` or `--storybook-url` |
+| `@optional` | Marks a parameter, property, or type as explicitly optional, in addition to the TypeScript `?` token |
 | `@deprecated` | Marks the declaration deprecated |
 | `@since version` | Records the introduction version |
 | `@version version` | Records a version value |
@@ -65,13 +69,27 @@ redundant tag records.
 
 - `@menu` and `@category`-style site metadata beyond `@category`/`@subcategory`. The sidebar is
   built from the doclet kind, inheritance, and those two tags.
-- `@mermaid` and diagram rendering. Put diagrams in Markdown guides instead of API comments.
+- A bundled Mermaid runtime. A fenced ```` ```mermaid ```` block in `@load` content or a
+  description is preserved as `<pre class="docs-mermaid" data-mermaid="true">`, but the default
+  site does not draw it. Commit a pre-rendered SVG/PNG and embed it with Markdown image syntax,
+  or inject a Mermaid runtime through `--tracking-code`.
+- React and Vue component extraction and previews. `@component` is Angular-only; React
+  `propTypes`, Vue `props`, and the BetterDocs `component.wrapper` / `component.entry` bundler
+  options have no equivalent.
+- Mixed-component native previews. A native preview renders the documented Angular component
+  with its controls; it does not execute example code that composes several components. Use an
+  `@storybook` story for a composed example.
+- A tutorials directory on the CLI. Tutorial records and `@tutorial` links are supported by the
+  programmatic publisher, but the CLI has no `--tutorials` flag yet, so a CLI-only build emits
+  no tutorial pages.
 - `@private`, `@protected`, `@abstract`, and `@readonly` as behavioral switches. Use TypeScript
   modifiers; docaf reads access, `abstract`, `readonly`, `static`, and `async` from the AST.
 - `@ignore` and `@internal` metadata. Privacy is controlled by the TypeScript modifier and the
   publisher's `includePrivate` setting.
 - JSDoc `@link` navigation inside prose. The text is preserved, but use `@see` for a reference
   that the link registry can resolve.
+- A configuration file. Every setting is a `decaf docs` CLI argument; there is no
+  `decafdocs.config.*` or `jsdoc.json` discovery.
 
 ### Comments by declaration
 
@@ -120,6 +138,30 @@ TypeScript declarations.
 export class DocsExampleComponent {}
 ```
 
+An `@example` on the same class creates a native live preview with input controls and an event
+log. For a hosted Storybook story, add the story tags:
+
+```ts
+/**
+ * Documented widget.
+ *
+ * @component
+ * @example
+ * <caption>Widget</caption>
+ * <app-widget [label]="'Hello'"></app-widget>
+ * @storybook ./widget.stories.ts
+ * @storybook-export Primary
+ */
+@Component({ selector: "app-widget", standalone: true, template: "..." })
+export class WidgetComponent {}
+```
+
+The story id is `<kebab(story-file-basename-without-.stories)>--<kebab(export)>`. Pass
+`--storybook-url` to compose the iframe URL from that id, or use `@storybook-iframe` with an
+allowlisted `https` origin. A class can carry both a native preview and a Storybook preview.
+The Storybook iframe is sandboxed (`allow-scripts allow-same-origin`), lazy-loaded, and shows
+loading, error, and "URL not configured" states.
+
 ### Examples
 
 An `@example` tag becomes a code block. Use a caption when the example needs a title:
@@ -135,6 +177,12 @@ An `@example` tag becomes a code block. Use a caption when the example needs a t
 ```
 
 Without a caption, the whole tag body is the code. Multiple `@example` tags are kept in order.
+On an `@component` class, each `@example` also creates a native Angular preview; on other
+declarations it is a code block.
+
+`@load` content and descriptions are rendered as Markdown (headings, lists, tables, fenced
+code, blockquotes, links). A fenced ```` ```mermaid ```` block is emitted with
+`data-mermaid="true"` but is not drawn unless the site injects a Mermaid runtime.
 
 ### Categories and navigation
 
@@ -167,4 +215,7 @@ need to inspect navigation, search, or component pages. The site uses hash routi
 asset URLs, so `index.html` also works when served from any static host subpath.
 
 For the full picture of what the generator emits, see the source under `src/generator/` and the
-parity fixtures under `tests/fixtures/parity/`.
+parity fixtures under `tests/fixtures/parity/`. The complete BetterDocs tag and configuration
+mapping is in [the compatibility guide](../6a-BetterDocsCompatibility.md); the CLI, snapshot,
+renderer, Docker, and programmatic contracts are in [the docaf extras guide](../6b-DocafExtras.md)
+and [CLI.md](../../CLI.md).

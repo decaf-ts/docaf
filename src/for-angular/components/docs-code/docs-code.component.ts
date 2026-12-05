@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, Input } from "@angular/core";
 import { highlightCode } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
 
@@ -26,8 +26,16 @@ export class DocsCodeComponent extends DocsBlockBase {
 
   copied = false;
 
+  /** @description Render a line-number gutter (used by source views). */
+  @Input() lineNumbers = false;
+
   get highlighted(): string {
     return highlightCode(this.codeValue, this.languageValue);
+  }
+
+  get lineNumberText(): string {
+    const total = this.codeValue.split("\n").length;
+    return Array.from({ length: total }, (_, index) => String(index + 1)).join("\n");
   }
 
   get languageLabel(): string {

@@ -8,6 +8,7 @@ import {
   DocsPageSectionsView,
   DocsPreviewView,
   DocsRelatedSymbolsView,
+  DocsStorybookView,
   DocsSourceView,
   DocsTutorialView,
 } from "../views/DocsViews";
@@ -83,7 +84,7 @@ export class DocsClassLayout extends DocsPageLayout {
  * @class DocsComponentLayout
  * @category UI
  */
-@uilayout(DocsElements.COMPONENT_LAYOUT, 1, 6)
+@uilayout(DocsElements.COMPONENT_LAYOUT, 1, 7)
 @model()
 @uimodel()
 @stableName("DocsComponentLayout")
@@ -100,14 +101,20 @@ export class DocsComponentLayout extends DocsPageLayout {
   @uichild("DocsPreviewView", DocsElements.PREVIEW, { row: 3, col: 1 })
   preview!: DocsPreviewView;
 
-  @uichild("DocsPageSectionsView", DocsElements.SECTIONS, {
+  @uichild("DocsStorybookView", DocsElements.STORYBOOK, {
     row: 4,
+    col: 1,
+  })
+  storybook!: DocsStorybookView;
+
+  @uichild("DocsPageSectionsView", DocsElements.SECTIONS, {
+    row: 5,
     col: 1,
   })
   sections!: DocsPageSectionsView;
 
   @uichild("DocsRelatedSymbolsView", DocsElements.RELATED, {
-    row: 5,
+    row: 6,
     col: 1,
   })
   related!: DocsRelatedSymbolsView;

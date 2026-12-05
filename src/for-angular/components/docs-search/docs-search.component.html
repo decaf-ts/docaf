@@ -1,14 +1,32 @@
 <div class="docs-search">
-  <span class="docs-search-icon" aria-hidden="true"></span>
-  <input
-    class="docs-search-input"
-    type="search"
-    placeholder="Search docs"
-    aria-label="Search documentation"
-    (input)="update($any($event.target).value)"
-  />
+  <label class="docs-search-field">
+    <span class="docs-search-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" focusable="false" width="15" height="15">
+        <circle cx="8.5" cy="8.5" r="5.25" fill="none" stroke="currentColor" stroke-width="1.6" />
+        <path d="M12.6 12.6 17 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+    </span>
+    <input
+      #searchInput
+      class="docs-search-input"
+      type="search"
+      placeholder="Search docs  ( / )"
+      aria-label="Search documentation"
+      autocomplete="off"
+      (input)="update($any($event.target).value)"
+      (keydown)="onKeydown($event)"
+    />
+  </label>
   @if (term.trim().length) {
-    <ul class="docs-search-results" role="listbox" aria-label="Search results">
+    <div class="docs-search-status" aria-live="polite">
+      @if (results.length) {
+        {{ results.length }} result{{ results.length === 1 ? "" : "s" }}
+      } @else {
+        No matches
+      }
+      <button type="button" class="docs-search-clear" (click)="clear()">Clear</button>
+    </div>
+    <ul class="docs-search-results" aria-label="Search results">
       @for (entry of results; track entry.uid) {
         <li class="docs-search-result">
           @if (entry.route) {
@@ -21,9 +39,6 @@
             <p class="docs-search-summary">{{ entry.summary }}</p>
           }
         </li>
-      }
-      @if (!results.length) {
-        <li class="docs-search-empty">No matches</li>
       }
     </ul>
   }

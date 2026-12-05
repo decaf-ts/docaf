@@ -1,0 +1,308 @@
+import fs from "node:fs";
+import path from "node:path";
+import {
+  DocComponentModel,
+  DocComponentPreviewModel,
+  DocsIds,
+  type DocletModel,
+  type DocTagModel,
+} from "../../models";
+import type { GeneratedDocsStore } from "../store";
+import type { DecafDocsPlugin, DocsSourceContext } from "../types";
+import type { TagResolver } from "./CategoryPlugin";
+
+function tagValue(tag: DocTagModel | undefined): string {
+  return (tag?.value ?? "").replace(/^\s*\{[^}]*\}\s*/, "").trim();
+}
+
+function findTag(
+  tags: readonly DocTagModel[],
+  name: string
+): DocTagModel | undefined {
+  return tags.find((tag) => tag.name === name);
+}
+
+function kebab(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+}
+
+function storyBaseName(file: string): string {
+  return path
+    .basename(file)
+    .replace(/\.stories?\.[cm]?[jt]sx?$/i, "")
+    .replace(/\.[cm]?[jt]sx?$/i, "");
+}
+
+function storyIdOf(file: string, exportName: string, iframeUrl?: string): string {
+  if (iframeUrl) {
+    try {
+      const id = new URL(iframeUrl).searchParams.get("id");
+      if (id) return id;
+    } catch {
+      // fall through to the derived id
+    }
+  }
+  const component = kebab(storyBaseName(file)) || "story";
+  const story = kebab(exportName) || "default";
+  return `${component}--${story}`;
+}
+
+function inside(root: string, candidate: string): boolean {
+  const relative = path.relative(root, candidate);
+  return (
+    relative.length === 0 ||
+    (!relative.startsWith("..") && !path.isAbsolute(relative))
+  );
+}
+
+function normalizeOrigin(origin: string): string | undefined {
+  try {
+    return new URL(origin).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function isHttps(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @description Configuration for {@link StorybookPlugin}.
+ * @summary Supplies the generated docs store that the plugin reads components
+ * from and writes previews into, the tag resolver used to read `@storybook`
+ * tags from each doclet, and the allow-lists that constrain story file paths
+ * and iframe origins.
+ * @interface StorybookPluginOptions
+ * @property {GeneratedDocsStore} store Store used to look up the extracted component and persist storybook previews.
+ * @property {TagResolver} resolveTags Resolves the doclet tags scanned for `@storybook`, `@storybook-iframe`, and `@storybook-export`.
+ * @property {readonly string[]} [allowedRoots] Directories a `@storybook` file path must resolve within; file-based stories are rejected when this is empty.
+ * @property {string} [storybookUrl] Base URL of a hosted Storybook, used to build `iframe.html` URLs and to allow its origin.
+ * @property {readonly string[]} [allowedOrigins] Additional https origins allowed for `@storybook-iframe`; the origin of `storybookUrl` is always allowed.
+ * @memberOf module:docaf
+ */
+export interface StorybookPluginOptions {
+  store: GeneratedDocsStore;
+  resolveTags: TagResolver;
+  allowedRoots?: readonly string[];
+  storybookUrl?: string;
+  allowedOrigins?: readonly string[];
+}
+
+/**
+ * @description BetterDocs plugin that turns Storybook tags on a component doclet into a storybook preview entry.
+ * @summary Handles the `@storybook` (relative story file) and
+ * `@storybook-iframe` (explicit https URL) tags on doclets that also carry an
+ * `@component` class, resolving the story id from the file/export name or from
+ * the iframe `id` query parameter. Story file paths must be relative, must
+ * resolve inside one of {@link StorybookPluginOptions.allowedRoots}, and must
+ * exist; iframe URLs must use https and belong to an allowed origin. A valid
+ * story becomes a {@link DocComponentPreviewModel} of kind `"storybook"`, is
+ * added to the store, and is linked onto the owning component. Invalid stories
+ * raise the corresponding `DOCAF_STORYBOOK_*` diagnostic and are skipped.
+ * @param {StorybookPluginOptions} options Store, tag resolver, and security allow-lists for the plugin.
+ * @class StorybookPlugin
+ * @implements {DecafDocsPlugin}
+ * @example
+ * ```ts
+ * const plugin = new StorybookPlugin({
+ *   store,
+ *   resolveTags, // resolves the tags of a doclet
+ *   allowedRoots: ["./src"],
+ *   storybookUrl: "https://storybook.example.com",
+ * });
+ * plugin.newDoclet(doclet, source);
+ * ```
+ */
+export class StorybookPlugin implements DecafDocsPlugin {
+  /**
+   * @description Fixed plugin identifier used for registration and diagnostics.
+   * @summary Always `"storybook"`.
+   */
+  readonly name = "storybook";
+  private readonly store: GeneratedDocsStore;
+  private readonly resolveTags: TagResolver;
+  private readonly roots: string[];
+  private readonly storybookUrl?: string;
+  private readonly origins: Set<string>;
+
+  constructor(options: StorybookPluginOptions) {
+    this.store = options.store;
+    this.resolveTags = options.resolveTags;
+    this.roots = (options.allowedRoots ?? []).map((root) => {
+      const resolved = path.resolve(root);
+      try {
+        return fs.realpathSync(resolved);
+      } catch {
+        return resolved;
+      }
+    });
+    this.storybookUrl = options.storybookUrl;
+    this.origins = new Set(
+      (options.allowedOrigins ?? [])
+        .map(normalizeOrigin)
+        .filter((origin): origin is string => Boolean(origin))
+    );
+    const baseOrigin = this.storybookUrl
+      ? normalizeOrigin(this.storybookUrl)
+      : undefined;
+    if (baseOrigin) this.origins.add(baseOrigin);
+  }
+
+  /**
+   * @description Creates a storybook preview for a doclet that carries a storybook tag.
+   * @summary Resolves the doclet tags, requires a matching extracted component,
+   * validates the requested story file or iframe URL, derives the story id, and
+   * registers a `"storybook"` preview in the store. Emits `DOCAF_STORYBOOK_*`
+   * diagnostics and changes nothing when the tag is absent or invalid.
+   * @param {DocletModel} doclet The doclet being processed by the pipeline.
+   * @param {DocsSourceContext} source The source context, providing the filename, roots, and diagnostics sink.
+   * @returns {void}
+   */
+  newDoclet(doclet: DocletModel, source: DocsSourceContext): void {
+    const tags = this.resolveTags(doclet);
+    const fileTag = findTag(tags, "storybook");
+    const iframeTag = findTag(tags, "storybook-iframe");
+    if (!fileTag && !iframeTag) return;
+
+    const component = this.componentFor(doclet);
+    if (!component) {
+      source.diagnostics.warning(
+        "DOCAF_STORYBOOK_COMPONENT_MISSING",
+        `@storybook requires an @component class; ${doclet.longname} has no extracted component`
+      );
+      return;
+    }
+
+    const exportName = tagValue(findTag(tags, "storybook-export")) || "Default";
+    let storybookFile: string | undefined;
+    let iframeUrl: string | undefined;
+
+    if (fileTag) {
+      const requested = tagValue(fileTag);
+      if (!requested) {
+        source.diagnostics.error(
+          "DOCAF_STORYBOOK_PATH",
+          `@storybook on ${doclet.longname} is missing a story file path`
+        );
+        return;
+      }
+      if (path.isAbsolute(requested)) {
+        source.diagnostics.error(
+          "DOCAF_STORYBOOK_PATH",
+          `@storybook path "${requested}" must be relative to the documented source`
+        );
+        return;
+      }
+      const candidate = path.resolve(path.dirname(source.filename), requested);
+      const resolved = this.resolveWithinRoots(candidate);
+      if (!resolved) {
+        source.diagnostics.error(
+          "DOCAF_STORYBOOK_TRAVERSAL",
+          `@storybook path "${requested}" escapes the documented source root`
+        );
+        return;
+      }
+      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+        source.diagnostics.error(
+          "DOCAF_STORYBOOK_MISSING",
+          `@storybook file "${requested}" does not exist`
+        );
+        return;
+      }
+      storybookFile = this.relativeToRoot(resolved);
+    }
+
+    if (iframeTag) {
+      const explicitUrl = tagValue(iframeTag);
+      if (!explicitUrl || !isHttps(explicitUrl)) {
+        source.diagnostics.error(
+          "DOCAF_STORYBOOK_URL",
+          `@storybook-iframe on ${doclet.longname} must be an https URL`
+        );
+        return;
+      }
+      const origin = normalizeOrigin(explicitUrl);
+      if (!origin || !this.origins.has(origin)) {
+        source.diagnostics.error(
+          "DOCAF_STORYBOOK_ORIGIN",
+          `@storybook-iframe origin "${origin ?? explicitUrl}" is not allowed; configure --storybook-allow or --storybook-url`
+        );
+        return;
+      }
+      iframeUrl = explicitUrl;
+    }
+
+    const storyId = storyIdOf(
+      storybookFile ?? component.sourceFile,
+      exportName,
+      iframeUrl
+    );
+
+    if (!iframeUrl && this.storybookUrl) {
+      iframeUrl = `${this.storybookUrl.replace(/\/$/, "")}/iframe.html?id=${encodeURIComponent(
+        storyId
+      )}`;
+    }
+
+    const preview = new DocComponentPreviewModel({
+      uid: DocsIds.componentPreview(component.uid, `storybook:${storyId}`),
+      componentUid: component.uid,
+      name: storyId,
+      kind: "storybook",
+      framework: component.framework,
+      entry: storyId,
+      sourceFile: component.sourceFile,
+      storybookFile,
+      storybookExport: exportName,
+      iframeUrl,
+      controls: [],
+      inputDefaults: {},
+    });
+    this.store.add("componentPreviews", preview);
+    component.previewUids = [
+      ...new Set([...(component.previewUids ?? []), preview.uid]),
+    ];
+    this.store.add("components", component);
+  }
+
+  private componentFor(doclet: DocletModel): DocComponentModel | undefined {
+    if (doclet.componentId)
+      return this.store
+        .get<DocComponentModel>("components")
+        .find((component) => component.uid === doclet.componentId);
+    return this.store
+      .get<DocComponentModel>("components")
+      .find((component) => component.docletUid === doclet.uid);
+  }
+
+  private resolveWithinRoots(candidate: string): string | undefined {
+    let real = candidate;
+    try {
+      real = fs.realpathSync(candidate);
+    } catch {
+      real = candidate;
+    }
+    for (const root of this.roots) {
+      if (inside(root, real)) return real;
+    }
+    return undefined;
+  }
+
+  private relativeToRoot(resolved: string): string {
+    for (const root of this.roots) {
+      if (inside(root, resolved)) {
+        return path.relative(root, resolved).split(path.sep).join("/");
+      }
+    }
+    return resolved.split(path.sep).join("/");
+  }
+}

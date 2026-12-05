@@ -193,6 +193,8 @@ export class DocsCliOrchestrator {
       rootNames: inputs.files.map((file) => file.absolute),
       compilerOptions: inputs.compilerOptions,
       database,
+      storybookUrl: this.config.storybook?.url,
+      storybookOrigins: this.config.storybook?.origins ?? [],
       publisher: {
         includePrivate: this.config.publisher.includePrivate,
       },
@@ -247,6 +249,8 @@ export class DocsCliOrchestrator {
         project: this.config.project,
         components: { extractors: ["angular"] },
         publisher: this.config.publisher,
+        customization: this.config.customization,
+        storybook: this.config.storybook,
         output: { directory: output, baseHref: target.baseHref },
       },
       components: [],

@@ -219,6 +219,9 @@ export interface DocsPreviewEntry {
   initialProps: Record<string, unknown>;
   controls: DocsPreviewControlEntry[];
   events: string[];
+  storybookFile?: string;
+  storybookExport?: string;
+  iframeUrl?: string;
 }
 
 /**
@@ -579,6 +582,29 @@ export class DocsPreviewView extends Model {
   preview!: DocsPreviewEntry;
 
   constructor(arg?: ModelArg<DocsPreviewView>) {
+    super(arg);
+  }
+}
+
+/**
+ * @description Storybook preview view model for a documented component.
+ * @summary Binds to the "docs.storybook" element and renders the storybook
+ * preview entry (story id, file/export, and resolved iframe URL) through the
+ * dedicated sandboxed iframe component. Built by DocsPageService when the
+ * component carries an `@storybook` preview.
+ * @class DocsStorybookView
+ * @category UI
+ */
+@uimodel(DocsElements.STORYBOOK)
+@model()
+@stableName("DocsStorybookView")
+export class DocsStorybookView extends Model {
+  @uielement(DocsElements.STORYBOOK_VIEW)
+  @prop()
+  @required()
+  preview!: DocsPreviewEntry;
+
+  constructor(arg?: ModelArg<DocsStorybookView>) {
     super(arg);
   }
 }

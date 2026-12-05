@@ -62,6 +62,8 @@ Every command accepts the same source and target options:
 - `--configuration <mode>` - Angular build configuration, `production` or `development` (default `production`).
 - `--routing <strategy>` - routing strategy (default and only supported value: `hash`).
 - `--targets <list>` - restricts `build` to the listed renderers (comma or space separated).
+- `--storybook-url <https-url>` / `--storybook-allow <origins...>` - hosted Storybook base URL and explicit `@storybook-iframe` origin allowlist (both `https`).
+- `--logo <path-or-url>`, `--title <text>`, `--nav-link <label=url...>`, `--tracking-code <html>`, `--static-files <paths...>` - site customization.
 - `--plugins`, `--extractors`, `--theme`, `--layout` - TDS-compatibility values; see [CLI.md](./CLI.md).
 
 Each target builds in a staging directory and is moved into its output directory only
@@ -91,6 +93,21 @@ The emitted site uses hash routing and relative asset URLs (`--base-href ./`), s
 HTTP from any subpath. Under `file://` the snapshot is read from the generated
 `assets/docs/snapshot.js`; over HTTP the runtime fetches `assets/docs/snapshot.json`.
 Use `--base-href /` only when the site is always served from the domain root.
+
+#### Site customization and Storybook
+
+The BetterDocs customization keys map to CLI flags: `--project-name` (`name`), `--logo`,
+`--title`, `--nav-link "Label=URL"` (`navLinks`), `--tracking-code`, and `--static-files`.
+There is no dedicated `--css` flag; copy a stylesheet with `--static-files` and link it via
+`--tracking-code`. The generated footer has no generator credit, so `hideGenerator` needs no
+flag, and search is always generated.
+
+`@storybook <path>` / `@storybook-export <name>` on an `@component` class adds a Storybook
+preview. Set `--storybook-url https://...` to compose iframe URLs, or use
+`@storybook-iframe https://...` with an origin allowed by `--storybook-allow`. The iframe is
+sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. The full
+mapping is in the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md); CLI,
+diagnostics, snapshot, and renderer details are in the [docaf extras guide](./workdocs/6b-DocafExtras.md).
 
 #### Generated site architecture (Angular renderer)
 

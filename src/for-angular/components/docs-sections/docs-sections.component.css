@@ -2,18 +2,20 @@
   display: block;
 }
 .docs-section {
-  margin: 2rem 0;
-  scroll-margin-top: 5rem;
+  margin: var(--docs-space-6, 2rem) 0;
+  scroll-margin-top: calc(var(--docs-header-height, 3.5rem) + 0.75rem);
 }
 .docs-section-title {
   margin: 0 0 0.85rem;
   padding-bottom: 0.35rem;
-  border-bottom: 1px solid var(--docs-border, #d7dbe0);
-  font-size: 1.3rem;
+  border-bottom: 1px solid var(--docs-border, #e3e6eb);
+  font-size: var(--docs-text-xl, 1.5rem);
   letter-spacing: -0.01em;
+  color: var(--docs-text-strong, #0c1219);
 }
 .docs-prose {
-  color: #273444;
+  color: var(--docs-text, #1b232d);
+  max-width: var(--docs-content-max, 72ch);
 }
 .docs-prose :first-child {
   margin-top: 0;
@@ -22,24 +24,25 @@
 .docs-prose h2,
 .docs-prose h3 {
   line-height: 1.25;
+  color: var(--docs-text-strong, #0c1219);
 }
 .docs-prose code {
-  background: var(--docs-surface, #f7f8fa);
-  border: 1px solid var(--docs-border, #d7dbe0);
-  border-radius: 0.3rem;
+  background: var(--docs-surface, #f6f7f9);
+  border: 1px solid var(--docs-border, #e3e6eb);
+  border-radius: var(--docs-radius-sm, 4px);
   padding: 0.05rem 0.3rem;
   font-size: 0.88em;
 }
 .docs-prose pre {
   overflow: auto;
   padding: 0.85rem;
-  border-radius: 0.5rem;
-  background: var(--docs-surface, #f7f8fa);
-  border: 1px solid var(--docs-border, #d7dbe0);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-surface, #f6f7f9);
+  border: 1px solid var(--docs-border, #e3e6eb);
 }
 .docs-source-reference {
-  color: var(--docs-muted, #5f6b7a);
-  font-size: 0.86rem;
+  color: var(--docs-muted, #5c6775);
+  font-size: var(--docs-text-sm, 0.8125rem);
 }
 :host ::ng-deep .docs-table-wrap {
   min-width: 0;

@@ -1,11 +1,12 @@
 .docs-related {
-  margin: 2.5rem 0 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--docs-border, #d7dbe0);
+  margin: var(--docs-space-7, 3rem) 0 var(--docs-space-4, 1rem);
+  padding-top: var(--docs-space-4, 1rem);
+  border-top: 1px solid var(--docs-border, #e3e6eb);
 }
 .docs-related-title {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
+  font-size: var(--docs-text-md, 0.9375rem);
+  color: var(--docs-text-strong, #0c1219);
 }
 .docs-related-list {
   display: flex;
@@ -19,8 +20,13 @@
 .docs-related-list li span {
   display: inline-block;
   padding: 0.25rem 0.6rem;
-  border: 1px solid var(--docs-border, #d7dbe0);
+  border: 1px solid var(--docs-border, #e3e6eb);
   border-radius: 999px;
   text-decoration: none;
-  font-size: 0.84rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
+  color: var(--docs-text, #1b232d);
+}
+.docs-related-list li a:hover {
+  border-color: var(--docs-accent, #2f6feb);
+  color: var(--docs-accent, #2f6feb);
 }

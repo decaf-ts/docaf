@@ -23,29 +23,42 @@ export class PreviewBuilder {
     const examples = new Map(
       dataset.examples.map((example) => [example.uid, example])
     );
+    const preserved = dataset.componentPreviews.filter(
+      (preview) => preview.kind && preview.kind !== "native"
+    );
     const previews: DocComponentPreviewModel[] = [];
 
     for (const component of dataset.components) {
       const doclet = doclets.get(component.docletUid);
-      if (!doclet || !doclet.exampleIds?.length) continue;
       const properties = dataset.componentProperties
         .filter((property) => property.componentUid === component.uid)
         .map((property) => property.name);
       const events = dataset.componentEvents
         .filter((event) => event.componentUid === component.uid)
         .map((event) => event.name);
-      let order = 0;
-      for (const exampleUid of doclet.exampleIds) {
-        const example = examples.get(exampleUid);
-        if (!example) continue;
-        previews.push(
-          this.preview(component, doclet, example, properties, events, order)
-        );
-        order += 1;
+      if (doclet?.exampleIds?.length) {
+        let order = 0;
+        for (const exampleUid of doclet.exampleIds) {
+          const example = examples.get(exampleUid);
+          if (!example) continue;
+          previews.push(
+            this.preview(component, doclet, example, properties, events, order)
+          );
+          order += 1;
+        }
       }
+      const componentPreviews = [...previews, ...preserved].filter(
+        (preview) => preview.componentUid === component.uid
+      );
+      component.previewUids = [
+        ...new Set(componentPreviews.map((preview) => preview.uid)),
+      ].sort();
     }
 
-    dataset.componentPreviews = previews.sort((a, b) =>
+    const merged = new Map<string, DocComponentPreviewModel>();
+    for (const preview of [...previews, ...preserved])
+      merged.set(preview.uid, preview);
+    dataset.componentPreviews = [...merged.values()].sort((a, b) =>
       a.uid.localeCompare(b.uid)
     );
   }

@@ -14,6 +14,7 @@ import { CategoryPlugin } from "../betterdocs/CategoryPlugin";
 import { ComponentPlugin } from "../betterdocs/ComponentPlugin";
 import { ImportTypePlugin } from "../betterdocs/ImportTypePlugin";
 import { LoadPlugin } from "../betterdocs/LoadPlugin";
+import { StorybookPlugin } from "../betterdocs/StorybookPlugin";
 import { TypeScriptPlugin } from "../betterdocs/typescript/TypeScriptPlugin";
 import { AngularComponentExtractor } from "../extractors/AngularComponentExtractor";
 import { commonDirectory } from "../paths";
@@ -37,6 +38,8 @@ export interface DocsPipelineOptions {
   typeMode?: "betterdocs" | "native";
   includeUndocumented?: boolean;
   compatibility?: boolean;
+  storybookUrl?: string;
+  storybookOrigins?: readonly string[];
 }
 
 /**
@@ -183,6 +186,13 @@ export class DocsPipeline {
     const plugins: DecafDocsPlugin[] = [
       new CategoryPlugin(resolveTags),
       new ComponentPlugin({ store, extractors, resolveTags }),
+      new StorybookPlugin({
+        store,
+        resolveTags,
+        allowedRoots,
+        storybookUrl: this.options.storybookUrl,
+        allowedOrigins: this.options.storybookOrigins,
+      }),
       new ImportTypePlugin({
         mode: typeMode === "betterdocs" ? "compat" : "native",
       }),

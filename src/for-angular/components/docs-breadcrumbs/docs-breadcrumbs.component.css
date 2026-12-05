@@ -1,6 +1,6 @@
 .docs-breadcrumbs {
-  font-size: 0.82rem;
-  margin: 0 0 0.75rem;
+  font-size: var(--docs-text-xs, 0.75rem);
+  margin: 0 0 var(--docs-space-3, 0.75rem);
 }
 .docs-breadcrumb-list {
   display: flex;
@@ -15,13 +15,20 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--docs-muted, #5f6b7a);
+  color: var(--docs-muted, #5c6775);
 }
 .docs-breadcrumb-item:not(:last-child)::after {
   content: "/";
-  color: var(--docs-border, #d7dbe0);
+  color: var(--docs-border-strong, #cbd2db);
+}
+.docs-breadcrumb-item [aria-current="page"] {
+  color: var(--docs-text-strong, #0c1219);
+  font-weight: 600;
 }
 .docs-breadcrumb-item a {
   text-decoration: none;
-  color: var(--docs-accent, #1f5fbf);
+  color: var(--docs-accent, #2f6feb);
+}
+.docs-breadcrumb-item a:hover {
+  text-decoration: underline;
 }

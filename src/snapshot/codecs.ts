@@ -326,6 +326,9 @@ const COMPONENT_PREVIEW_FIELDS = [
   "entry",
   "moduleId",
   "sourceFile",
+  "storybookFile",
+  "storybookExport",
+  "iframeUrl",
   "controls",
   "inputDefaults",
 ] as const satisfies readonly (keyof DocComponentPreviewRecord)[];

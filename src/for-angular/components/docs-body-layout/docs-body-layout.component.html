@@ -1,8 +1,28 @@
-<div class="docs-body-layout" [class.docs-body-no-toc]="!tocBlock">
+<div class="docs-body-layout" [class.docs-body-no-toc]="!tocBlock" [class.docs-sidebar-open]="sidebarOpen">
   @if (sidebarBlock) {
-    <div class="docs-body-sidebar">
+    <button
+      type="button"
+      class="docs-drawer-toggle"
+      aria-controls="docs-sidebar-panel"
+      [attr.aria-expanded]="sidebarOpen"
+      (click)="toggleSidebar()"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false" width="16" height="16">
+        <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+      Browse docs
+    </button>
+    <div id="docs-sidebar-panel" class="docs-body-sidebar" (click)="closeSidebar()">
       <ngx-decaf-component-renderer [tag]="sidebarBlock.tag" [globals]="sidebarBlock"></ngx-decaf-component-renderer>
     </div>
+    @if (sidebarOpen) {
+      <button
+        type="button"
+        class="docs-drawer-scrim"
+        aria-label="Close documentation navigation"
+        (click)="closeSidebar()"
+      ></button>
+    }
   }
   <div class="docs-body-main">
     @if (contentBlock) {

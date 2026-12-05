@@ -4,11 +4,11 @@
   max-width: 100%;
 }
 .docs-code-block {
-  margin: 1rem 0;
-  border: 1px solid var(--docs-border, #d7dbe0);
-  border-radius: 0.6rem;
+  margin: var(--docs-space-4, 1rem) 0;
+  border: 1px solid var(--docs-code-border, #26344a);
+  border-radius: var(--docs-radius, 6px);
   overflow: hidden;
-  background: #0f1722;
+  background: var(--docs-code-bg, #0f1722);
   min-width: 0;
   max-width: 100%;
 }
@@ -17,9 +17,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.35rem 0.7rem;
-  background: #182231;
+  background: var(--docs-code-toolbar, #172131);
   color: #b9c6d6;
-  font-size: 0.72rem;
+  font-size: var(--docs-text-xs, 0.75rem);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -27,24 +27,43 @@
   border: 1px solid #33465e;
   background: transparent;
   color: #d7e4f5;
-  border-radius: 0.35rem;
+  border-radius: var(--docs-radius-sm, 4px);
   padding: 0.15rem 0.5rem;
   font: inherit;
   cursor: pointer;
 }
-.docs-code-copy:hover {
+.docs-code-copy:hover,
+.docs-code-copy:focus-visible {
   border-color: #6f8fb5;
+}
+.docs-code-body {
+  display: flex;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.docs-code-gutter {
+  margin: 0;
+  padding: 0.9rem 0.6rem 0.9rem 0.9rem;
+  color: #5d6f86;
+  text-align: end;
+  user-select: none;
+  border-inline-end: 1px solid #26344a;
+  background: #0c131d;
+  font-family: var(--docs-font-mono, ui-monospace, monospace);
+  font-size: var(--docs-text-xs, 0.75rem);
+  line-height: 1.5;
 }
 .docs-code {
   margin: 0;
   padding: 0.9rem 1rem;
-  overflow-x: auto;
-  max-width: 100%;
+  overflow: visible;
+  flex: 1;
+  min-width: max-content;
   box-sizing: border-box;
-  background: #0f1722;
-  color: #dbe6f3;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.85rem;
+  background: var(--docs-code-bg, #0f1722);
+  color: var(--docs-code-text, #dbe6f3);
+  font-family: var(--docs-font-mono, ui-monospace, monospace);
+  font-size: var(--docs-text-sm, 0.8125rem);
   line-height: 1.5;
   white-space: pre;
 }

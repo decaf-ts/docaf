@@ -5,6 +5,9 @@ import { Component, EventEmitter, Input, Output } from "@angular/core";
  * @category Components
  * @subcategory Widgets
  * @component
+ * @example
+ * <caption>Default widget</caption>
+ * <app-widget [label]="'Hello'" [itemCount]="3"></app-widget>
  */
 @Component({
   selector: "doc-widget",

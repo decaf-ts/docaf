@@ -37,6 +37,7 @@ import {
   DocsSiteLayoutComponent,
   DocsSourceComponent,
   DocsSourcePageComponent,
+  DocsStorybookComponent,
   DocsSymbolComponent,
   DocsTextComponent,
   DocsTocComponent,
@@ -80,12 +81,18 @@ jest.mock("@angular/core", () => {
     Input: decorator,
     Output: decorator,
     ViewChild: decorator,
+    HostListener: decorator,
     InjectionToken,
   };
 });
 
 jest.mock("@angular/common", () => ({
   CommonModule: class CommonModule {},
+}));
+
+jest.mock("@angular/platform-browser", () => ({
+  DomSanitizer: class DomSanitizer {},
+  SafeResourceUrl: class SafeResourceUrl {},
 }));
 
 jest.mock("@angular/router", () => ({
@@ -151,6 +158,7 @@ const ELEMENT_COMPONENTS: readonly (readonly [string, unknown])[] = [
   [DocsElements.CODE, DocsCodeComponent],
   [DocsElements.COMPONENT, DocsComponentMetadataComponent],
   [DocsElements.PREVIEW, DocsPreviewComponent],
+  [DocsElements.STORYBOOK, DocsStorybookComponent],
   [DocsElements.SEARCH, DocsSearchComponent],
   [DocsElements.SOURCE, DocsSourceComponent],
   [DocsElements.TUTORIAL, DocsTutorialComponent],
@@ -179,6 +187,7 @@ const ELEMENT_COMPONENTS: readonly (readonly [string, unknown])[] = [
   [DocsElements.SOURCE_VIEW, DocsSourceComponent],
   [DocsElements.COMPONENT_VIEW, DocsComponentMetadataComponent],
   [DocsElements.PREVIEW_VIEW, DocsPreviewComponent],
+  [DocsElements.STORYBOOK_VIEW, DocsStorybookComponent],
   [DocsElements.SEARCH_ENTRIES, DocsSearchComponent],
   [DocsElements.TUTORIAL_CONTENT, DocsTutorialComponent],
 ];
@@ -422,6 +431,7 @@ describe("Angular docs renderer contract", () => {
       "component-properties",
       "component-events",
       "members",
+      "examples",
       "source",
     ]);
     expect(

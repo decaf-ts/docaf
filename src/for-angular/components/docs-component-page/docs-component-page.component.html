@@ -14,6 +14,11 @@
       <ngx-decaf-component-renderer [tag]="previewBlock.tag" [globals]="previewBlock"></ngx-decaf-component-renderer>
     </div>
   }
+  @if (storybookBlock) {
+    <div class="docs-page-storybook">
+      <ngx-decaf-component-renderer [tag]="storybookBlock.tag" [globals]="storybookBlock"></ngx-decaf-component-renderer>
+    </div>
+  }
   @if (sectionsBlock) {
     <div class="docs-page-sections">
       <ngx-decaf-component-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock"></ngx-decaf-component-renderer>

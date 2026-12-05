@@ -135,11 +135,16 @@ function locationOf(
   node: ts.Node,
   context: DocsSourceContext
 ): SourceLocation | undefined {
-  const position = context.sourceFile.getLineAndCharacterOfPosition(
-    node.getStart(context.sourceFile)
+  const sourceFile = node.getSourceFile();
+  const position = sourceFile.getLineAndCharacterOfPosition(
+    node.getStart(sourceFile)
   );
+  const root = commonDirectory(context.rootNames);
   return {
-    fileName: relativeFilename(context),
+    fileName: path
+      .relative(root, path.resolve(sourceFile.fileName))
+      .split(path.sep)
+      .join("/"),
     line: position.line + 1,
     column: position.character + 1,
   };
@@ -181,30 +186,36 @@ export class AngularComponentExtractor implements ComponentExtractor {
     const eventLocations: Record<string, SourceLocation> = {};
     const seen = new Set<string>();
 
-    for (const member of classDeclaration.members) {
-      if (!ts.isPropertyDeclaration(member) || !member.name) continue;
-      const memberName = ts.isIdentifier(member.name)
-        ? member.name.text
-        : member.name.getText(context.sourceFile);
-      if (seen.has(memberName)) continue;
+    const declarations = [
+      classDeclaration,
+      ...this.baseDeclarations(classDeclaration, context),
+    ];
+    for (const owner of declarations) {
+      for (const member of owner.members) {
+        if (!ts.isPropertyDeclaration(member) || !member.name) continue;
+        const memberFile = member.getSourceFile();
+        const memberName = ts.isIdentifier(member.name)
+          ? member.name.text
+          : member.name.getText(memberFile);
+        if (seen.has(memberName)) continue;
 
-      const initializer = member.initializer;
-      const call =
-        initializer && ts.isCallExpression(initializer)
-          ? (initializer as AngularSignal)
-          : undefined;
-      const callee = call ? callName(call.expression) : "";
-      const inputDecorator = decoratorCall(member, "Input");
-      const outputDecorator = decoratorCall(member, "Output");
-      const memberType =
-        member.type?.getText(context.sourceFile) ??
-        this.typeAt(member, context);
-      const description = jsDocDescription(member);
-      const location = locationOf(member, context);
+        const initializer = member.initializer;
+        const call =
+          initializer && ts.isCallExpression(initializer)
+            ? (initializer as AngularSignal)
+            : undefined;
+        const callee = call ? callName(call.expression) : "";
+        const inputDecorator = decoratorCall(member, "Input");
+        const outputDecorator = decoratorCall(member, "Output");
+        const memberType =
+          member.type?.getText(memberFile) ??
+          this.typeAt(member, context);
+        const description = jsDocDescription(member);
+        const location = locationOf(member, context);
 
-      if (outputDecorator || ["output", "output.required"].includes(callee)) {
-        const payload =
-          genericText(call) ?? payloadOf(memberType) ?? memberType;
+        if (outputDecorator || ["output", "output.required"].includes(callee)) {
+          const payload =
+            genericText(call) ?? payloadOf(memberType) ?? memberType;
         const event = new DocComponentEventModel({
           uid: DocsIds.componentEvent(componentUid, memberName),
           componentUid,
@@ -245,11 +256,11 @@ export class AngularComponentExtractor implements ComponentExtractor {
           : undefined;
       const defaultValue =
         callee === "model" && signalDefault
-          ? signalDefault.getText(context.sourceFile)
+          ? signalDefault.getText(memberFile)
           : callee === "input" && signalDefault && !ts.isObjectLiteralExpression(signalDefault)
-            ? signalDefault.getText(context.sourceFile)
+            ? signalDefault.getText(memberFile)
             : !isSignalInput && member.initializer
-              ? member.initializer.getText(context.sourceFile)
+              ? member.initializer.getText(memberFile)
               : undefined;
       const property = new DocComponentPropertyModel({
         uid: DocsIds.componentProperty(componentUid, memberName),
@@ -266,6 +277,7 @@ export class AngularComponentExtractor implements ComponentExtractor {
       properties.push(property);
       if (location) propertyLocations[memberName] = location;
       seen.add(memberName);
+      }
     }
 
     const component = new DocComponentModel({
@@ -296,6 +308,35 @@ export class AngularComponentExtractor implements ComponentExtractor {
       propertyLocations,
       eventLocations,
     };
+  }
+
+  private baseDeclarations(
+    declaration: ts.ClassDeclaration,
+    context: DocsSourceContext
+  ): ts.ClassDeclaration[] {
+    const bases: ts.ClassDeclaration[] = [];
+    const visited = new Set<ts.ClassDeclaration>();
+    let current: ts.ClassDeclaration | undefined = declaration;
+    while (current) {
+      const heritage = (current.heritageClauses ?? []).find(
+        (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
+      );
+      const expression = heritage?.types?.[0]?.expression;
+      if (!expression) break;
+      let symbol = context.checker.getSymbolAtLocation(expression);
+      if (symbol && (symbol.flags & ts.SymbolFlags.Alias)) {
+        symbol = context.checker.getAliasedSymbol(symbol);
+      }
+      const next = symbol?.declarations?.find(
+        (candidate): candidate is ts.ClassDeclaration =>
+          ts.isClassDeclaration(candidate) && Boolean(candidate.name)
+      );
+      if (!next || visited.has(next)) break;
+      visited.add(next);
+      bases.push(next);
+      current = next;
+    }
+    return bases;
   }
 
   private typeAt(

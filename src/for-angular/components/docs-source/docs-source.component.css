@@ -1,18 +1,32 @@
 .docs-source {
-  margin: 1.5rem 0;
-  padding: 1rem;
-  border: 1px solid var(--docs-border, #d7dbe0);
-  border-radius: 0.6rem;
-  background: var(--docs-surface, #f7f8fa);
+  margin: var(--docs-space-5, 1.5rem) 0;
+  padding: var(--docs-space-4, 1rem);
+  border: 1px solid var(--docs-border, #e3e6eb);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-surface, #f6f7f9);
 }
 .docs-source-title {
   margin: 0 0 0.5rem;
-  font-size: 1.05rem;
+  font-size: var(--docs-text-md, 0.9375rem);
+  color: var(--docs-text-strong, #0c1219);
 }
 .docs-source-file code {
-  font-size: 0.9rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
+  color: var(--docs-text, #1b232d);
 }
 .docs-source-repository {
   margin: 0.35rem 0 0;
-  font-size: 0.86rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
+}
+.docs-source-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
+  color: var(--docs-accent, #2f6feb);
+  text-decoration: none;
+}
+.docs-source-back:hover {
+  text-decoration: underline;
 }

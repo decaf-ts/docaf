@@ -268,6 +268,9 @@ export interface DocComponentPreviewRecord extends DocsRecordBase {
   entry?: string;
   moduleId?: string;
   sourceFile?: string;
+  storybookFile?: string;
+  storybookExport?: string;
+  iframeUrl?: string;
   controls?: string[];
   inputDefaults?: Record<string, string | number | boolean>;
 }

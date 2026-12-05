@@ -1,4 +1,8 @@
 <a class="docs-brand" [routerLink]="route">
-  <span class="docs-brand-mark" aria-hidden="true">D</span>
-  <span class="docs-brand-name">{{ textValue }}</span>
+  @if (logo) {
+    <img class="docs-brand-logo" [src]="logo" alt="" aria-hidden="true" />
+  } @else {
+    <span class="docs-brand-mark" aria-hidden="true">D</span>
+  }
+  <span class="docs-brand-name">{{ brandName }}</span>
 </a>

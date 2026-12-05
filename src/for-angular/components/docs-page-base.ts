@@ -14,6 +14,7 @@ const PAGE_SLOT_TAGS = new Set<string>([
   DocsElements.SECTIONS,
   DocsElements.RELATED,
   DocsElements.PREVIEW,
+  DocsElements.STORYBOOK,
   DocsElements.TUTORIAL,
   DocsElements.SOURCE,
 ]);
@@ -87,6 +88,10 @@ export abstract class DocsPageBase extends DocsBlockBase {
    * @summary Looks up the first child with the slot's semantic tag.
    * @returns {DocsFieldDefinition | undefined} the slot's block, when present.
    */
+  get storybookBlock(): DocsFieldDefinition | undefined {
+    return this.child(DocsElements.STORYBOOK);
+  }
+
   get tutorialBlock(): DocsFieldDefinition | undefined {
     return this.child(DocsElements.TUTORIAL);
   }

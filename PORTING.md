@@ -69,10 +69,46 @@ Upstream sources examined for this port:
 - **Deterministic output.** UIDs, route order, navigation order, and snapshot
   ordering are deterministic. The default routing shape is hash routing, while
   stored routes remain renderer-independent.
-- **No preview compilation.** Component preview records are not created during
-  extraction; preview compilation is a separate concern.
+- **Preview records, no preview compilation.** Native component preview records
+  are built during publication from documented `@example` tags and render the
+  real Angular component through a generated registry. There is no JavaScript
+  bundler or preview compilation step.
 - **Build failure is atomic.** Diagnostics are collected before extraction
   tables are persisted, so a failed build does not leave a partial dataset.
+- **Explicit optionality.** TypeScript `?` and the BetterDocs `@optional` tag
+  both mark parameters, properties, and types as optional in signatures and
+  records.
+- **Markdown rendering.** Descriptions and `@load` content are rendered by
+  docaf's Markdown renderer. A fenced `mermaid` block is preserved with
+  `data-mermaid="true"` for an external renderer; docaf does not bundle a
+  Mermaid runtime.
+- **Site customization.** BetterDocs `templates["better-docs"]` keys map to CLI
+  flags (`--project-name`, `--logo`, `--title`, `--nav-link`,
+  `--tracking-code`, `--static-files`); the Angular target embeds them into the
+  generated site. `hideGenerator` is implicit because there is no generator
+  credit, and search is always generated.
+- **Richer page kinds.** Module, namespace, event, and mixin doclets each
+  receive their own page kind and route, alongside classes, interfaces,
+  functions, typedefs, enums, externals, and tutorials.
+
+## Extensions beyond upstream
+
+These features have no BetterDocs counterpart. They are docaf extensions, not
+parity claims:
+
+- **`@storybook` previews.** `@storybook <path>`, `@storybook-export <name>`,
+  and `@storybook-iframe <https-url>` add a `kind: "storybook"` preview to the
+  existing component-preview pipeline (`src/generator/betterdocs/StorybookPlugin.ts`).
+  Story paths are confined to the documented source root; explicit iframe URLs
+  must be `https` and are restricted to `--storybook-allow` / `--storybook-url`
+  origins. The Angular renderer draws them in a sandboxed iframe
+  (`src/for-angular/components/docs-storybook/`).
+- **File-protocol-safe Angular output.** The Angular target emits relative asset
+  URLs, hash routing, a history shim, and data-script snapshot/i18n payloads so
+  `index.html` works when opened directly from disk.
+- **Target-independent snapshot contract.** See `src/snapshot/` for the versioned
+  schema, codecs, canonical hashing, validation, and hydration used by every
+  renderer.
 
 ## Fixture
 

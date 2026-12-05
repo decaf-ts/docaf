@@ -3,18 +3,30 @@
   align-items: center;
   gap: 0.5rem;
   font-weight: 700;
-  font-size: 1.15rem;
+  font-size: var(--docs-text-lg, 1.125rem);
+  letter-spacing: -0.01em;
   text-decoration: none;
-  color: inherit;
+  color: var(--docs-text-strong, #0c1219);
+}
+.docs-brand:hover {
+  color: var(--docs-accent, #2f6feb);
 }
 .docs-brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 0.5rem;
-  background: var(--docs-accent, #1f5fbf);
-  color: #fff;
-  font-size: 0.95rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-accent, #2f6feb);
+  color: var(--docs-accent-contrast, #fff);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.docs-brand-logo {
+  display: block;
+  width: auto;
+  height: 1.7rem;
+  max-width: 9rem;
+  object-fit: contain;
 }

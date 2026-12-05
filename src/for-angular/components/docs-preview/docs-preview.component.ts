@@ -17,10 +17,12 @@ import { fieldValue } from "../docs-shared";
  * @description Renders a live, interactive preview of a documented component.
  * @summary Native target of the "docs.preview" element. Loads the preview
  * component through the {@link DocsAngularRuntime} preview loader, instantiates
- * it in a view container with the preview's initial props, binds per-input
- * controls (updating inputs live via `setInput`), collects emitted outputs into
- * an event log, and tears everything down on destroy or input change. Renders
- * an error placeholder when the preview cannot be loaded.
+ * it in a guarded view container with the preview's initial props, binds
+ * per-input controls (updating inputs live via `setInput`), collects emitted
+ * outputs into an event log, and tears everything down on destroy or input
+ * change. Loading, missing-loader, and failure states are announced to assistive
+ * technology; storybook previews are rendered by the dedicated `docs-storybook`
+ * component instead.
  * @component DocsPreviewComponent
  * @example
  * <docs-preview [value]="previewEntry"></docs-preview>
@@ -41,6 +43,7 @@ export class DocsPreviewComponent extends DocsBlockBase {
   previewHost?: ViewContainerRef;
 
   error?: string;
+  loading = false;
   hasComponent = false;
   events: { name: string; value: unknown }[] = [];
 
@@ -70,6 +73,11 @@ export class DocsPreviewComponent extends DocsBlockBase {
     return undefined;
   }
 
+  get isRenderable(): boolean {
+    const kind = this.preview?.kind;
+    return Boolean(this.preview) && kind !== "storybook" && kind !== "none";
+  }
+
   private isPreviewEntry(value: unknown): value is DocsPreviewEntry {
     if (!value || typeof value !== "object") return false;
     return typeof (value as Partial<DocsPreviewEntry>).entry === "string";
@@ -92,6 +100,10 @@ export class DocsPreviewComponent extends DocsBlockBase {
     this.applyInput(control.alias ?? control.name, value);
   }
 
+  clearEvents(): void {
+    this.events = [];
+  }
+
   ngAfterViewInit(): void {
     void this.load();
   }
@@ -111,7 +123,10 @@ export class DocsPreviewComponent extends DocsBlockBase {
     this.error = undefined;
     this.hasComponent = false;
     const preview = this.preview;
-    if (!preview) return;
+    if (!preview || preview.kind === "storybook" || preview.kind === "none")
+      return;
+    this.loading = true;
+    this.changeDetector.detectChanges();
     try {
       const runtime = this.runtime;
       const loader =
@@ -142,6 +157,8 @@ export class DocsPreviewComponent extends DocsBlockBase {
       this.changeDetector.detectChanges();
     } catch (error) {
       this.error = "Preview failed to load: " + ((error as Error).message ?? error);
+    } finally {
+      this.loading = false;
       this.changeDetector.detectChanges();
     }
   }

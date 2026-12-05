@@ -324,6 +324,48 @@ describe("AngularDocsBuildTarget prepare", () => {
     expect(indexHtml).not.toContain("<script>\"x\"</script>");
     expect(indexHtml).toContain('href="/docs/&quot;quoted&quot;/"');
   });
+
+  it("emits the configured Storybook origins into the runtime config", async () => {
+    const fixture = project("docaf-target-storybook-origins-");
+    fixture.context.config.storybook = {
+      url: "https://stories.example.test",
+      origins: ["https://stories.example.test", "https://cdn.example.test"],
+    };
+    const target = targetFor(fixture.root);
+
+    await target.prepare(fixture.context);
+
+    const indexHtml = fs.readFileSync(
+      path.join(
+        fixture.context.outputDirectory,
+        ".docaf-angular-app",
+        "src",
+        "index.html"
+      ),
+      "utf8"
+    );
+    expect(indexHtml).toContain(
+      '"storybookOrigins":["https://stories.example.test","https://cdn.example.test"]'
+    );
+  });
+
+  it("omits storybookOrigins when no Storybook origins are configured", async () => {
+    const fixture = project("docaf-target-storybook-none-");
+    const target = targetFor(fixture.root);
+
+    await target.prepare(fixture.context);
+
+    const indexHtml = fs.readFileSync(
+      path.join(
+        fixture.context.outputDirectory,
+        ".docaf-angular-app",
+        "src",
+        "index.html"
+      ),
+      "utf8"
+    );
+    expect(indexHtml).not.toContain("storybookOrigins");
+  });
 });
 
 describe("AngularDocsBuildTarget classic file output (SAA-1163)", () => {
