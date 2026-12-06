@@ -27,6 +27,20 @@ decaf docs snapshot
 decaf docs build
 ```
 
+### JSDoc `-t` compatibility
+
+The CLI itself never reads a configuration file. For migration, the package root also ships
+a `publish.js` shim:
+
+```bash
+npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf
+```
+
+The shim reads the existing jsdoc config, maps `source`, `opts`, and
+`templates["better-docs"]` onto the options below, and runs the equivalent of
+`docaf build`. JSDoc doclets are ignored; `docaf build` / `decaf docs build` remain the
+canonical path.
+
 ### Options
 
 All three subcommands accept the same source and target options.

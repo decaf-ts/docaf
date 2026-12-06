@@ -37,9 +37,9 @@ no template path.
 | BetterDocs | docaf equivalent |
 | --- | --- |
 | `npm install --save-dev better-docs` | `npm install --save-dev @decaf-ts/docaf @decaf-ts/cli` |
-| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
+| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf` (compatibility shim) or `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
 | `"script": { "docs": "jsdoc -c jsdoc.json" }` | `"script": { "docs": "decaf docs build" }` |
-| `jsdoc.json` `"opts": { "template": "node_modules/better-docs" }` | No template setting; `decaf docs` discovers the docaf cli-module |
+| `jsdoc.json` `"opts": { "template": "node_modules/better-docs" }` | `"opts": { "template": "./node_modules/@decaf-ts/docaf" }` (compatibility shim) or no template setting for `decaf docs` |
 | `jsdoc.json` `source.include` / `includePattern` | `--include` / `--exclude` globs |
 | `jsdoc.json` `opts.destination` | `--output` |
 | `jsdoc.json` `opts.recurse` | Recursion is built into the `--include` glob (`src/**/*.ts`) |
@@ -47,6 +47,11 @@ no template path.
 | `jsdoc.json` `opts.encoding` | Sources are always read as UTF-8 |
 | `jsdoc.json` `plugins` | The built-in BetterDocs plugin set always runs in a fixed order |
 | `jsdoc.json` `tags.allowUnknownTags: ["category"]` (or `true`) | Not needed; docaf reads known tags itself |
+
+The `-t` path is a compatibility shim, not a second implementation. docaf ships a
+`publish.js` at its package root; JSDoc loads it, the shim reads the existing config, maps
+`source`, `opts`, and `templates["better-docs"]` onto docaf flags, and runs the docaf build.
+JSDoc's doclets are ignored. `decaf docs build` remains the canonical path.
 
 The three commands are `init`, `snapshot`, and `build`:
 
@@ -528,7 +533,7 @@ partial), and `GAP` (not supported).
 
 | BetterDocs capability | docaf today | State | Where covered | Note |
 | --- | --- | --- | --- | --- |
-| Install and run theme (`jsdoc -t`, `opts.template`) | `npm i @decaf-ts/docaf @decaf-ts/cli`, `decaf docs build` | P | [Install and run](#install-and-run) | No JSDoc or template path. |
+| Install and run theme (`jsdoc -t`, `opts.template`) | `npm i @decaf-ts/docaf @decaf-ts/cli`, `decaf docs build`, or the `-t` compatibility shim | P | [Install and run](#install-and-run) | `decaf docs` is canonical; `jsdoc -t ./node_modules/@decaf-ts/docaf` maps the existing jsdoc config and delegates to the docaf build. |
 | TypeScript support: transpile, type/interface/property conversion | `TypeScriptPlugin`, `TypeConverter`, one shared `ts.Program` | P | [TypeScript support](#typescript-support) | No transpilation; native AST extraction. |
 | `@category` / `@subcategory` navigation | `CategoryPlugin` | P | [`@category` / `@subcategory`](#category--subcategory) | Same tag semantics. |
 | `@component` extraction | `ComponentPlugin`, `AngularComponentExtractor` | P | [`@component`](#component) | Angular only; inherited inputs/outputs supported. |

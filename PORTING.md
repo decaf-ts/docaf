@@ -111,6 +111,11 @@ parity claims:
   must be `https` and are restricted to `--storybook-allow` / `--storybook-url`
   origins. The Angular renderer draws them in a sandboxed iframe
   (`src/for-angular/components/docs-storybook/`).
+- **JSDoc template shim (`-t`).** The package root ships `publish.js` so
+  `jsdoc -t ./node_modules/@decaf-ts/docaf` keeps working. The shim reads the
+  existing `jsdocs.json`, maps `source`, `opts`, and `templates["better-docs"]`
+  to docaf flags, and delegates to the docaf build. It ignores JSDoc doclets;
+  the canonical entry point remains `decaf docs build`.
 - **File-protocol-safe Angular output.** The Angular target emits relative asset
   URLs, hash routing, a history shim, and data-script snapshot/i18n payloads so
   `index.html` works when opened directly from disk.

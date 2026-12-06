@@ -101,6 +101,19 @@ npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
 `docaf init` (or `decaf docs init`) validates the source selection and creates the snapshot
 directory; it never writes a config file.
 
+#### JSDoc `-t` compatibility
+
+`@decaf-ts/docaf` also ships a `publish.js` shim so an existing JSDoc setup can keep its
+`jsdocs.json` while it migrates:
+
+```bash
+npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf
+```
+
+The shim ignores JSDoc's doclets, reads the same config, maps `source`, `opts`, and
+`templates["better-docs"]` onto docaf options, and runs `docaf build`. `decaf docs build`
+remains the canonical path; `-t` exists so replacing BetterDocs is a config-only change.
+
 #### CLI reference
 
 ```bash
