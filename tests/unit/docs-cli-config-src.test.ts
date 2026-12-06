@@ -129,8 +129,31 @@ describe("resolveDocsConfig defaults", () => {
         configuration: "production",
       },
     ]);
+    expect(config.tutorials).toEqual([]);
+    expect(config.customization.css).toEqual([]);
     expect(config.warnings).toEqual([]);
     expect(config.packageRoot).toBe(REPO_ROOT);
+  });
+
+  it("resolves --tutorials files and directories into the config", () => {
+    const root = project("docaf-config-src-tutorials-");
+    writeFile(
+      root,
+      "workdocs/tutorials/getting-started.md",
+      "# Getting started\n\nInstall docaf."
+    );
+
+    const config = resolveDocsConfig({
+      cwd: root,
+      tutorials: ["./workdocs/tutorials"],
+    });
+
+    expect(config.tutorials).toHaveLength(1);
+    expect(config.tutorials?.[0]).toMatchObject({
+      name: "getting-started",
+      title: "Getting started",
+    });
+    expect(config.tutorials?.[0].content).toContain("Install docaf.");
   });
 
   it("infers the project name from the directory when no manifest exists", () => {
@@ -176,6 +199,8 @@ describe("resolveDocsConfig argument mapping", () => {
   it("maps every documented CLI argument into the resolved config", () => {
     const root = project("docaf-config-src-map-");
     writeFile(root, "tsconfig.docs.json", TSCONFIG);
+    writeFile(root, "theme.css", ":root { --docs-accent: #123456; }");
+    writeFile(root, "tutorials/guide.md", "# Guide\n\nRead this.");
 
     const config = resolveDocsConfig({
       cwd: root,
@@ -192,6 +217,8 @@ describe("resolveDocsConfig argument mapping", () => {
       baseHref: "/documentation/",
       configuration: "development",
       routing: "hash",
+      css: ["./theme.css"],
+      tutorials: "./tutorials",
     });
 
     expect(config.project).toEqual({
@@ -207,6 +234,10 @@ describe("resolveDocsConfig argument mapping", () => {
     ]);
     expect(config.source.exclude).toEqual(["**/*.spec.ts", "**/*.tmp.ts"]);
     expect(config.publisher).toEqual({ includePrivate: true });
+    expect(config.customization.css).toEqual(["./theme.css"]);
+    expect(config.tutorials?.map((tutorial) => tutorial.name)).toEqual([
+      "guide",
+    ]);
     expect(config.storage.snapshotDirectory).toBe(
       path.join(root, "snapshots")
     );

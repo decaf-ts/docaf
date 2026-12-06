@@ -3,18 +3,24 @@
 The [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md) covers the migrated
 tag, feature, and configuration surface. This guide covers what docaf adds or defines on its
 own: the complete CLI reference and diagnostics, the snapshot format and determinism rules,
-the Angular renderer architecture, the `@storybook` pipeline, Docker and self-hosting, and
+the Angular renderer architecture, the `@story` pipeline, Docker and self-hosting, and
 the programmatic API.
 
 #### CLI reference
 
-`@decaf-ts/docaf` registers a `docs` command group with `@decaf-ts/cli`. Every setting is a
-CLI argument; the CLI never reads or discovers a configuration file.
+`@decaf-ts/docaf` registers a `docs` command group with `@decaf-ts/cli` (through the
+`cli-module` entry point, also exported as `@decaf-ts/docaf/cli-module`) and ships a direct
+`docaf` binary. Both hosts expose the same `init`, `snapshot`, and `build` commands. Every
+setting is a CLI argument; the CLI never reads or discovers a configuration file.
 
 ```bash
 decaf docs init [options]
 decaf docs snapshot [options]
 decaf docs build [options]
+
+docaf init [options]       # direct binary, same options
+docaf snapshot [options]
+docaf build [options]
 ```
 
 | Command | Behavior |
@@ -40,12 +46,14 @@ All three commands accept the source, customization, and target options below.
 | `--theme <name>` | built-in stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
 | `--storybook-url <https-url>` | none | Hosted Storybook base used to compose iframe URLs from story ids |
-| `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@storybook-iframe` URLs |
+| `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@story-iframe` URLs |
 | `--logo <path-or-url>` | none | Brand logo consumed by the header |
 | `--title <text>` | project name | HTML title and header title |
 | `--nav-link <label=url...>` | none | Header navigation links |
 | `--tracking-code <html>` | none | Snippet injected into the generated `index.html` head |
 | `--static-files <paths...>` | none | Files or directories copied verbatim into the site root |
+| `--css <paths...>` | none | Extra stylesheets linked after the built-in stylesheet |
+| `--tutorials <paths...>` | none | Markdown/JSON tutorial files or directories (recursive) |
 | `--renderer <renderer>` | `angular` | Target renderer (only `angular` is supported) |
 | `--output <path>` | `./dist/docs-angular` | Target output directory |
 | `--base-href <href>` | `./` | Base href emitted in `index.html` |
@@ -66,8 +74,9 @@ docs build.
 options, project metadata, and publisher settings are unchanged. The cache key is a stable
 fingerprint written with the build cache. Renderer configuration changes do not invalidate
 extraction, so switching target options reuses the snapshot. Customization flags are applied
-by the Angular target at build time. `--storybook-url` and `--storybook-allow` feed
-extraction but are not part of the fingerprint; after changing them, delete
+by the Angular target at build time. `--tutorials` content and `--storybook-url` /
+`--storybook-allow` feed extraction; tutorial definitions are part of the fingerprint, while
+the Storybook URL/origin flags are not. After changing the Storybook values, delete
 `.decaf-docs/build-cache.json` (or change a source file) before rebuilding if you need the
 previews regenerated.
 
@@ -112,11 +121,11 @@ Extraction and publication:
 | `DOCAF_COMPONENT_DECLARATION_MISSING` / `DOCAF_COMPONENT_EXTRACTION_EMPTY` | An `@component` doclet has no class, or the extractor produced nothing |
 | `DOCAF_COMPONENT_EXTRACTOR_MISSING` | No registered extractor supports the component |
 | `DOCAF_LOAD_MISSING` / `DOCAF_LOAD_TRAVERSAL` | A `@load` file is unreadable or escapes the allowed roots |
-| `DOCAF_STORYBOOK_PATH` / `DOCAF_STORYBOOK_TRAVERSAL` | A `@storybook` path is missing, absolute, or escapes the source root |
+| `DOCAF_STORYBOOK_PATH` / `DOCAF_STORYBOOK_TRAVERSAL` | A `@story` path is missing, absolute, or escapes the source root |
 | `DOCAF_STORYBOOK_MISSING` | The referenced story file does not exist |
-| `DOCAF_STORYBOOK_URL` | An explicit `@storybook-iframe` value is not an `https` URL |
-| `DOCAF_STORYBOOK_ORIGIN` | A `@storybook-iframe` origin is not allowed by the configured origins |
-| `DOCAF_STORYBOOK_COMPONENT_MISSING` (warning) | `@storybook` was used on a class without an extracted `@component` |
+| `DOCAF_STORYBOOK_URL` | An explicit `@story-iframe` value is not an `https` URL |
+| `DOCAF_STORYBOOK_ORIGIN` | A `@story-iframe` origin is not allowed by the configured origins |
+| `DOCAF_STORYBOOK_COMPONENT_MISSING` (warning) | `@story` was used on a class without an extracted `@component` |
 
 #### Snapshot format and determinism
 
@@ -210,14 +219,68 @@ The Angular target builds a standalone static app from the snapshot. It is assem
   dark tokens, a responsive three-zone layout (sidebar, article, TOC), a slim sticky header,
   keyboard-operable drawers and search, skip links, labelled scroll regions, and reduced
   motion handling.
-- **Customization.** `__DOCAF_DOCS_CONFIG__` carries `logo`, `title`, and `navLinks` into the
-  renderer. `trackingCode` is injected into `index.html`, and `staticFiles` are copied into
-  the public site root.
+- **Mermaid diagrams.** Fenced `mermaid` blocks are marked by `renderMarkdown` and hydrated
+  in the browser by `DocsMermaidDirective`, which lazily loads the bundled `mermaid` runtime
+  and renders a strict-security SVG. `@mermaid` tags are published by `PageBuilder` into a
+  `Diagrams` section on the owning page (member diagrams are labelled with the member name).
+  The diagram is re-rendered when the theme changes; a broken diagram keeps its source visible
+  and shows a readable error. The runtime is lazy, so pages without diagrams do not pay its
+  cost.
+- **Customization.** `__DOCAF_DOCS_CONFIG__` carries `logo`, `title`, `navLinks`, and the
+  build-selected `slogan` into the renderer. `trackingCode` is injected into `index.html`, and
+  `staticFiles` are copied into the public site root.
+- **Footer slogan.** At build time docaf reads the documented repository's
+  `workdocs/assets/slogans.json`; when that file is absent it combines the slogans from the
+  installed `node_modules/@decaf-ts/*` packages, and when none exist it uses the decaf CLI
+  fallback (`Decaf: strongly brewed TypeScript.`). One slogan is chosen at random and rendered
+  under the footer text.
 
-#### `@storybook` pipeline
+#### Theming
 
-`@storybook` is a docaf extension, not a BetterDocs feature. It is additive to the component
-pipeline: a class with `@component`, `@example`, and `@storybook` gets both a native preview
+The renderer is themeable with CSS files, matching the BetterDocs `css` customization key.
+Pass one or more local stylesheets (or `https` URLs) with `--css`:
+
+```bash
+docaf build --css ./workdocs/assets/brand.css
+```
+
+Local stylesheets are copied into the site root and linked after the built-in stylesheet, so
+they win on equal specificity. The built-in stylesheet exposes design tokens for the whole
+UI, including:
+
+- surfaces and text: `--docs-bg`, `--docs-bg-elevated`, `--docs-surface`,
+  `--docs-surface-strong`, `--docs-text`, `--docs-text-strong`, `--docs-muted`;
+- accents and states: `--docs-accent`, `--docs-accent-contrast`, `--docs-accent-soft`,
+  `--docs-danger`, `--docs-border`, `--docs-border-strong`;
+- typography and layout: `--docs-font-body`, `--docs-font-mono`, `--docs-text-xs` through
+  `--docs-text-2xl`, `--docs-header-height`, `--docs-content-max`, `--docs-space-1` through
+  `--docs-space-7`, `--docs-radius-sm`, `--docs-radius`, `--docs-radius-lg`;
+- code blocks: `--docs-code-bg`, `--docs-code-toolbar`, `--docs-code-toolbar-text`,
+  `--docs-code-text`, `--docs-code-border`, `--docs-code-control-*`, `--docs-code-gutter-*`,
+  and `--docs-code-keyword`, `--docs-code-string`, `--docs-code-number`,
+  `--docs-code-comment`, `--docs-code-type`, `--docs-code-function`;
+- motion and focus: `--docs-motion`, `--docs-focus-ring`, `--docs-shadow`.
+
+Override tokens under `:root` (or `[data-theme="dark"]` for dark-only changes); every
+component rule is also a normal class selector, so a theme can replace a component layout
+without forking the renderer. An example:
+
+```css
+:root {
+  --docs-accent: #b45309;
+  --docs-accent-soft: #fff7ed;
+  --docs-radius: 2px;
+  --docs-font-body: "IBM Plex Sans", sans-serif;
+}
+.docs-mermaid {
+  border-style: dashed;
+}
+```
+
+#### `@story` pipeline
+
+`@story` is a docaf extension, not a BetterDocs feature. It is additive to the component
+pipeline: a class with `@component`, `@example`, and `@story` gets both a native preview
 and a Storybook preview.
 
 Tag syntax:
@@ -225,20 +288,23 @@ Tag syntax:
 ```ts
 /**
  * @component
- * @storybook ./widget.stories.ts
- * @storybook-export Primary
- * @storybook-iframe https://stories.example.com/iframe.html?id=widget--primary
+ * @story ./widget.stories.ts
+ * @story-export Primary
+ * @story-iframe https://stories.example.com/iframe.html?id=widget--primary
  */
 ```
 
-`@storybook` takes a relative story file path; `@storybook-export` defaults to `Default`;
-`@storybook-iframe` is the explicit hosted URL escape hatch and must be `https` plus an
-allowed origin. A class can use the file form, the iframe form, or both.
+`@story` takes a relative story file path; `@story-export` defaults to `Default`;
+`@story-iframe` is the explicit hosted URL escape hatch and must be `https` plus an
+allowed origin. A class can use the file form, the iframe form, or both. The legacy
+`@storybook`, `@storybook-export`, and `@storybook-iframe` spellings are accepted as aliases
+and resolve to the same tags; the plugin name, preview kind, flags, and diagnostics retain the
+`storybook` name because they describe the embedded Storybook product.
 
 Extraction steps:
 
 1. `ComponentPlugin` extracts the Angular component and its inputs/outputs.
-2. `StorybookPlugin` reads `@storybook`, `@storybook-export`, and `@storybook-iframe`.
+2. `StorybookPlugin` reads `@story`, `@story-export`, and `@story-iframe`.
 3. The story file is resolved relative to the documented source file and confined to the
    documented source root. Absolute paths and `..` traversal are rejected.
 4. The story id is derived as `<kebab(file-basename-without-.stories)>--<kebab(export)>`, or
@@ -265,7 +331,7 @@ decaf docs build \
 ```
 
 `--storybook-url` composes `${base}/iframe.html?id=<storyId>` for stories that do not provide
-an explicit iframe. `--storybook-allow` is the allowlist for `@storybook-iframe` origins; the
+an explicit iframe. `--storybook-allow` is the allowlist for `@story-iframe` origins; the
 base URL's origin is added automatically. Both must be `https`.
 
 #### Docker and self-hosting
@@ -295,15 +361,24 @@ DOCKER_BUILDKIT=1 docker build \
 
 The repository ships `bin/docker-smoke.sh`, which builds the image, runs a real
 `decaf docs build` against a throwaway project, and asserts the rendered site and snapshot.
-Image build, registry-token handling, mount permissions, smoke-test variables, CI publishing,
-and the CSP/hosting recommendation are in [DOCKER.md](./DOCKER.md).
+The image also links the package's direct `docaf` binary, so
+`docker run --entrypoint docaf <image> build ...` works alongside the default
+`decaf docs` entrypoint. Image build, registry-token handling, mount permissions, smoke-test variables, CI
+publishing, and the CSP/hosting recommendation are in [DOCKER.md](./DOCKER.md).
+
+The `docs` and `docs-site` Docker stages are self-contained: they install the project,
+compose the README, and run `bin/docaf.mjs` over this repository's `src/` without a mounted
+project. Build the static site with `docker build --target docs-site -t decaf-ts/docaf-docs .`
+or copy it from the `docs` stage (see [DOCKER.md](./DOCKER.md)).
 
 **Self-hosting.** This repository documents itself. `npm run docs` composes the README,
-removes the old site, builds docaf, and runs `decaf docs build` with the local package:
+removes the old site, builds docaf, and runs the direct `docaf` binary with the local package;
+`npm run docs:decaf` runs the same build through the `decaf docs` cli-module path:
 
 ```bash
-npm run readme   # compose README.md from workdocs/
-npm run docs     # readme + build + self-hosted API site into docs/
+npm run readme     # compose README.md from workdocs/
+npm run docs       # readme + build + self-hosted API site into docs/ via docaf
+npm run docs:decaf # the same build through `decaf docs build`
 ```
 
 The generated site lives in `docs/` and is published from the repository. The build resolves

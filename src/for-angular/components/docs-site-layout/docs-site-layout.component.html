@@ -3,7 +3,7 @@
   @if (headerBlock) {
     <ngx-decaf-component-renderer [tag]="headerBlock.tag" [globals]="headerBlock"></ngx-decaf-component-renderer>
   }
-  <main id="docs-main-content" class="docs-site-main">
+  <main id="docs-main-content" class="docs-site-main" docsMermaid>
     @if (bodyBlock) {
       <ngx-decaf-component-renderer [tag]="bodyBlock.tag" [globals]="bodyBlock"></ngx-decaf-component-renderer>
     }

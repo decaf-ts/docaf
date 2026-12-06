@@ -5,7 +5,7 @@ import { Component, Input } from "./decorators";
  * @category Components
  * @subcategory Storybook
  * @component
- * @storybook-iframe https://stories.example.test/iframe.html?id=card--fancy
+ * @story-iframe https://stories.example.test/iframe.html?id=card--fancy
  */
 @Component({ selector: "app-card", standalone: true })
 export class CardComponent {

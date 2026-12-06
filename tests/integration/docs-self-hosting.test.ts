@@ -46,6 +46,7 @@ const REPOSITORY_DOCS_ARGS = {
   output: "./docs",
   baseHref: "./",
   configuration: "production",
+  tutorials: ["./workdocs/tutorials"],
 } satisfies DocsCliOptions;
 
 function loadRepositoryConfig(): ResolvedDocsConfig {
@@ -108,12 +109,17 @@ describe("docaf self-hosted docs config", () => {
       baseHref: "./",
       configuration: "production",
     });
+    expect(config.tutorials?.map((tutorial) => tutorial.name)).toEqual([
+      "Contributing",
+      "Documentation",
+      "For Developers",
+    ]);
   });
 
   it("passes every docs setting as an explicit npm script argument", () => {
     const script = packageManifest().scripts?.docs ?? "";
 
-    expect(script).toContain("decaf docs build");
+    expect(script).toContain("node ./bin/docaf.mjs build");
     expect(script).toContain("--tsconfig ./tsconfig.json");
     expect(script).toContain('--include "src/**/*.ts"');
     expect(script).toContain('--exclude "**/*.spec.ts" "**/*.test.ts" "**/*.d.ts"');
@@ -121,6 +127,7 @@ describe("docaf self-hosted docs config", () => {
     expect(script).toContain("--output ./docs");
     expect(script).toContain("--base-href ./");
     expect(script).toContain("--configuration production");
+    expect(script).toContain("--tutorials ./workdocs/tutorials");
     expect(script.split(/\s+/)).not.toContain("--config");
     expect(script).not.toContain("decafdocs.config");
   });
@@ -175,6 +182,12 @@ describe("legacy documentation toolchain removal", () => {
     expect(manifest.dependencies).not.toHaveProperty("jsdoc-mermaid");
   });
 
+  it("ships the bundled Mermaid runtime as a first-class dependency", () => {
+    const manifest = packageManifest();
+
+    expect(manifest.dependencies).toHaveProperty("mermaid");
+  });
+
   it("does not reference better-docs, betterdocs, or taffydb outside the factual description", () => {
     const manifest = packageManifest();
     const packageText = withoutDescription(manifest);
@@ -211,11 +224,12 @@ describe("legacy documentation toolchain removal", () => {
 });
 
 describe("self-hosted docs npm scripts", () => {
-  it("builds docs through decaf docs build", () => {
+  it("builds docs through the direct docaf binary and keeps the decaf host path", () => {
     const scripts = packageManifest().scripts ?? {};
 
-    expect(scripts.docs).toContain("decaf docs build");
+    expect(scripts.docs).toContain("node ./bin/docaf.mjs build");
     expect(scripts.docs).toContain("npm run build");
+    expect(scripts["docs:decaf"]).toContain("decaf docs build");
   });
 
   it("composes the README with markdown-include", () => {

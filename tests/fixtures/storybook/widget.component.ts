@@ -8,8 +8,8 @@ import { Component, EventEmitter, Input, Output } from "./decorators";
  * @example
  * <caption>Widget</caption>
  * <app-widget [label]="'Hello'"></app-widget>
- * @storybook ./widget.stories.ts
- * @storybook-export Primary
+ * @story ./widget.stories.ts
+ * @story-export Primary
  */
 @Component({ selector: "app-widget", standalone: true })
 export class WidgetComponent {

@@ -4,6 +4,7 @@ import ts from "typescript";
 import { DocsBuildError } from "../generator/diagnostics";
 import { resolveDocafPackageRoot } from "../package-root";
 import { stableHash, stableStringify } from "../snapshot/canonical";
+import { resolveTutorialDefinitions } from "./tutorials";
 import type {
   DocsCliOptions,
   ResolvedDocsConfig,
@@ -337,7 +338,27 @@ export function resolveDocsConfig(
     navLinks: resolveNavLinks(options.navLinks),
     trackingCode: options.trackingCode,
     staticFiles: asList(options.staticFiles) ?? [],
+    css: asList(options.css) ?? [],
   };
+
+  for (const entry of customization.css) {
+    if (/^https?:\/\//i.test(entry)) {
+      if (!/^https:\/\//i.test(entry)) {
+        throw configError(
+          "DOCAF_CONFIG_CUSTOMIZATION",
+          `--css URL "${entry}" must use https.`
+        );
+      }
+      continue;
+    }
+    const candidate = path.resolve(root, entry);
+    if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
+      throw configError(
+        "DOCAF_CONFIG_CUSTOMIZATION",
+        `--css file "${entry}" does not exist.`
+      );
+    }
+  }
 
   const tsconfigPath = path.resolve(
     root,
@@ -373,6 +394,7 @@ export function resolveDocsConfig(
     "DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED",
     "--snapshot-file must be a non-empty file name."
   ) ?? "snapshot.json";
+  const tutorials = resolveTutorialDefinitions(options.tutorials, root);
 
   return {
     root,
@@ -390,6 +412,7 @@ export function resolveDocsConfig(
     publisher: {
       includePrivate: options.includePrivate ?? false,
     },
+    tutorials,
     storybook: {
       url: storybookUrl,
       origins: storybookOrigins,
@@ -471,6 +494,7 @@ export function configFingerprint(config: ResolvedDocsConfig): string {
         exclude: config.source.exclude,
       },
       publisher: config.publisher,
+      tutorials: config.tutorials,
       storybook: config.storybook,
       customization: config.customization,
       targets: config.targets.map((target) => ({

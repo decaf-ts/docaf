@@ -68,6 +68,7 @@ describe("resolveDocsConfig storybook and customization", () => {
       navLinks: [],
       trackingCode: undefined,
       staticFiles: [],
+      css: [],
     });
   });
 
@@ -110,6 +111,7 @@ describe("resolveDocsConfig storybook and customization", () => {
       ],
       trackingCode: "<script>track()</script>",
       staticFiles: ["./public/robots.txt", "./public/favicon.ico"],
+      css: [],
     });
   });
 
@@ -173,6 +175,8 @@ describe("resolveDocsConfig storybook and customization failures", () => {
     ["a nav link with an empty url", { navLinks: ["Guides="] }],
     ["an empty logo", { logo: "   " }],
     ["an empty title", { title: "   " }],
+    ["a missing css file", { css: ["./missing-theme.css"] }],
+    ["a non-https css URL", { css: ["http://example.test/theme.css"] }],
   ])("rejects %s", (_label, options) => {
     const root = project("docaf-config-custom-invalid-");
 

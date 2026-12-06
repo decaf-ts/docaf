@@ -366,6 +366,80 @@ describe("AngularDocsBuildTarget prepare", () => {
     );
     expect(indexHtml).not.toContain("storybookOrigins");
   });
+
+  it("injects a random slogan from the documented repository into the runtime config", async () => {
+    const fixture = project("docaf-target-slogan-");
+    writeFile(
+      fixture.root,
+      "workdocs/assets/slogans.json",
+      JSON.stringify([{ Slogan: "Docs with a decaf finish." }])
+    );
+    const target = targetFor(fixture.root);
+
+    await target.prepare(fixture.context);
+
+    const indexHtml = fs.readFileSync(
+      path.join(
+        fixture.context.outputDirectory,
+        ".docaf-angular-app",
+        "src",
+        "index.html"
+      ),
+      "utf8"
+    );
+    expect(indexHtml).toContain('"slogan":"Docs with a decaf finish."');
+  });
+
+  it("copies --css stylesheets and links them after the built-in stylesheet", async () => {
+    const fixture = project("docaf-target-css-");
+    writeFile(
+      fixture.root,
+      "theme/brand.css",
+      ":root { --docs-accent: #123456; }"
+    );
+    fixture.context.config.customization = {
+      css: ["./theme/brand.css"],
+    };
+    const target = targetFor(fixture.root);
+
+    await target.prepare(fixture.context);
+
+    const appDir = path.join(
+      fixture.context.outputDirectory,
+      ".docaf-angular-app"
+    );
+    expect(
+      fs.existsSync(path.join(appDir, "public", "brand.css"))
+    ).toBe(true);
+
+    const distDir = path.join(appDir, "dist", "browser");
+    fs.mkdirSync(distDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(distDir, "index.html"),
+      '<!doctype html><html><head><link rel="stylesheet" href="styles.css"></head><body></body></html>',
+      "utf8"
+    );
+    (target as unknown as {
+      customization: { navLinks: unknown[]; css: string[] };
+    }).customization = { navLinks: [], css: ["brand.css"] };
+    await (target as unknown as {
+      rewriteStaticIndex: (
+        context: DocsBuildContext,
+        distDir: string
+      ) => Promise<void>;
+    }).rewriteStaticIndex(fixture.context, distDir);
+
+    const indexHtml = fs.readFileSync(
+      path.join(distDir, "index.html"),
+      "utf8"
+    );
+    expect(indexHtml).toContain(
+      '<link rel="stylesheet" href="brand.css">'
+    );
+    expect(indexHtml.indexOf("brand.css")).toBeGreaterThan(
+      indexHtml.indexOf("styles.css")
+    );
+  });
 });
 
 describe("AngularDocsBuildTarget classic file output (SAA-1163)", () => {

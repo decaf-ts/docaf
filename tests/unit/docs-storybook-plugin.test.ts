@@ -85,8 +85,8 @@ describe("StorybookPlugin previews", () => {
   it("derives the story id, uid and entry from file and export", () => {
     const test = setup({
       tags: [
-        tag("storybook", "./widget.stories.ts"),
-        tag("storybook-export", "Primary"),
+        tag("story", "./widget.stories.ts"),
+        tag("story-export", "Primary"),
       ],
     });
 
@@ -116,8 +116,31 @@ describe("StorybookPlugin previews", () => {
     expect(test.diagnostics.all).toHaveLength(0);
   });
 
+  it("accepts the legacy @storybook tag aliases", () => {
+    const test = setup({
+      tags: [
+        tag("storybook", "./widget.stories.ts"),
+        tag("storybook-export", "Primary"),
+      ],
+    });
+
+    test.plugin.newDoclet(test.doclet, test.context);
+
+    const preview = test.store.get("componentPreviews")[0] as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(preview).toMatchObject({
+      kind: "storybook",
+      entry: "widget--primary",
+      storybookFile: "widget.stories.ts",
+      storybookExport: "Primary",
+    });
+    expect(test.diagnostics.all).toHaveLength(0);
+  });
+
   it("defaults the export name to Default", () => {
-    const test = setup({ tags: [tag("storybook", "./widget.stories.ts")] });
+    const test = setup({ tags: [tag("story", "./widget.stories.ts")] });
 
     test.plugin.newDoclet(test.doclet, test.context);
 
@@ -132,8 +155,8 @@ describe("StorybookPlugin previews", () => {
   it("composes the iframe URL from the configured Storybook base URL", () => {
     const test = setup({
       tags: [
-        tag("storybook", "./widget.stories.ts"),
-        tag("storybook-export", "Primary"),
+        tag("story", "./widget.stories.ts"),
+        tag("story-export", "Primary"),
       ],
       storybookUrl: "https://stories.example.test",
     });
@@ -201,22 +224,22 @@ describe("StorybookPlugin diagnostics", () => {
   it.each([
     [
       "an empty path",
-      [tag("storybook", "")],
+      [tag("story", "")],
       "DOCAF_STORYBOOK_PATH",
     ],
     [
       "an absolute path",
-      [tag("storybook", "/tmp/widget.stories.ts")],
+      [tag("story", "/tmp/widget.stories.ts")],
       "DOCAF_STORYBOOK_PATH",
     ],
     [
       "a traversal path",
-      [tag("storybook", "../../../../etc/passwd")],
+      [tag("story", "../../../../etc/passwd")],
       "DOCAF_STORYBOOK_TRAVERSAL",
     ],
     [
       "a missing story file",
-      [tag("storybook", "./not-here.stories.ts")],
+      [tag("story", "./not-here.stories.ts")],
       "DOCAF_STORYBOOK_MISSING",
     ],
     [
@@ -252,9 +275,9 @@ describe("StorybookPlugin diagnostics", () => {
     expect(test.store.get("componentPreviews")).toHaveLength(0);
   });
 
-  it("warns when @storybook has no documented component", () => {
+  it("warns when @story has no documented component", () => {
     const test = setup({
-      tags: [tag("storybook", "./widget.stories.ts")],
+      tags: [tag("story", "./widget.stories.ts")],
       withComponent: false,
     });
 
@@ -272,8 +295,8 @@ describe("StorybookPlugin diagnostics", () => {
 describe("StorybookPlugin ordering", () => {
   function run(): string[] {
     const tags = [
-      tag("storybook", "./widget.stories.ts"),
-      tag("storybook-export", "Primary"),
+      tag("story", "./widget.stories.ts"),
+      tag("story-export", "Primary"),
     ];
     const first = setup({ tags, name: "ZetaWidget" });
     const second = setup({ tags, name: "AlphaWidget" });

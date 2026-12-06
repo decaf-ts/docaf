@@ -9,7 +9,7 @@ packages it uses directly are:
 - `@decaf-ts/decorator-validation` — model argument validation.
 - `@decaf-ts/ui-decorators` — UI metadata consumed by the renderer and runtime views.
 - `@decaf-ts/for-angular` — Angular integration used by the current renderer target.
-- `@decaf-ts/cli` — the command wrapper that exposes `decaf docs`.
+- `@decaf-ts/cli` — optional command wrapper that discovers the package cli-module and exposes `decaf docs`; the package also ships the direct `docaf` binary.
 - `@decaf-ts/utils` — credentials and repository helpers used by development scripts.
 
 The Angular renderer additionally relies on the Angular and Ionic packages declared in

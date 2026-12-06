@@ -9,7 +9,8 @@ docaf is a source-compatible port, not a wrapper. BetterDocs, JSDoc, TAFFY, and 
 BetterDocs HTML template are **not installed or executed** at runtime. The tags and comment
 shapes are read by docaf's own TypeScript program, and the site is rendered by the Angular
 target from a target-independent snapshot. The port record, including the exact upstream
-commit and every deliberate change, is in [PORTING.md](./PORTING.md).
+commit and every deliberate change, is in [PORTING.md](./PORTING.md). The rendered UI is
+compared region by region in the [UI and feature parity guide](./workdocs/6c-UiParity.md).
 
 #### What "compatibility" means here
 
@@ -18,7 +19,7 @@ commit and every deliberate change, is in [PORTING.md](./PORTING.md).
 - **Linkage parity** - symbols cross-reference each other, categories produce the same
   sidebar grouping, and search results resolve to the same pages.
 - **Functional parity for a TypeScript/Angular project** - React- and Vue-specific preview
-  mechanics have Angular equivalents (native component previews and `@storybook` iframes).
+  mechanics have Angular equivalents (native component previews and `@story` iframes).
   Where an upstream mechanism is a JavaScript bundler concept with no Angular counterpart,
   this guide says so explicitly instead of inventing one.
 
@@ -206,9 +207,9 @@ bundler dependency: the Angular target generates a preview registry and imports 
 standalone component (or a synthetic preview component when the class cannot be imported
 directly).
 
-##### `@storybook` (docaf extension)
+##### `@story` (docaf extension)
 
-`@storybook` is not a BetterDocs tag. It reuses the component-preview pipeline to render a
+`@story` is not a BetterDocs tag. It reuses the component-preview pipeline to render a
 Storybook story in a sandboxed iframe. It requires an `@component` class.
 
 ```ts
@@ -218,8 +219,8 @@ Storybook story in a sandboxed iframe. It requires an `@component` class.
  * @example
  * <caption>Widget</caption>
  * <app-widget [label]="'Hello'"></app-widget>
- * @storybook ./widget.stories.ts
- * @storybook-export Primary
+ * @story ./widget.stories.ts
+ * @story-export Primary
  */
 @Component({ selector: "app-widget", standalone: true, template: "..." })
 export class WidgetComponent {}
@@ -227,15 +228,20 @@ export class WidgetComponent {}
 
 | Tag | Meaning |
 | --- | --- |
-| `@storybook <path>` | Story file, resolved relative to the documented source file and confined to the documented source root. Absolute paths and `..` traversal are rejected. |
-| `@storybook-export <name>` | Story export to select; defaults to `Default`. |
-| `@storybook-iframe <https-url>` | Explicit hosted Storybook URL. Must be `https` and its origin must be allowed by `--storybook-allow` or `--storybook-url`. The URL's `id` query value becomes the story id. |
+| `@story <path>` | Story file, resolved relative to the documented source file and confined to the documented source root. Absolute paths and `..` traversal are rejected. |
+| `@story-export <name>` | Story export to select; defaults to `Default`. |
+| `@story-iframe <https-url>` | Explicit hosted Storybook URL. Must be `https` and its origin must be allowed by `--storybook-allow` or `--storybook-url`. The URL's `id` query value becomes the story id. |
+
+The legacy spellings `@storybook`, `@storybook-export`, and `@storybook-iframe` are accepted as
+aliases. New code should use `@story`, `@story-export`, and `@story-iframe`; the flags and
+diagnostic codes keep the `storybook` name because they configure/describe the embedded
+Storybook product.
 
 Story id derivation is `<kebab(story-file-basename-without-.stories)>--<kebab(export)>`.
 `widget.stories.ts` plus `Primary` produces `widget--primary`. The preview record stores
 `kind: "storybook"`, `storybookFile`, `storybookExport`, and `iframeUrl`; the preview uid is
 `component-preview:<componentUid>:storybook:<storyId>`. A class can carry both a native
-`@example` preview and a `@storybook` preview.
+`@example` preview and a `@story` preview.
 
 CLI flags:
 
@@ -244,7 +250,7 @@ decaf docs build --storybook-url https://stories.example.com \
   --storybook-allow https://stories.example.com
 ```
 
-If neither an explicit `@storybook-iframe` URL nor `--storybook-url` is set, the preview
+If neither an explicit `@story-iframe` URL nor `--storybook-url` is set, the preview
 renders a readable "Storybook URL is not configured" state. The iframe uses
 `sandbox="allow-scripts allow-same-origin"`, `referrerpolicy="no-referrer"`, and
 `loading="lazy"`; it does not allow top navigation or popups.
@@ -317,7 +323,7 @@ the same for Angular components, with two preview kinds:
   registry, rendered by `docs-preview`, with controls for its inputs and an event log for
   its outputs.
 - **Storybook preview** - a Storybook story is rendered in the sandboxed `docs-storybook`
-  iframe (see [`@storybook`](#storybook-docaf-extension)).
+  iframe (see [`@story`](#story-docaf-extension)).
 
 A native preview is produced when an `@component` class also has one or more `@example`
 tags:
@@ -363,7 +369,13 @@ export class WidgetComponent {
 compose several `@component` classes into one preview. docaf's native preview renders the
 single documented Angular component with its controls; it does not execute arbitrary
 example code as a mini application. To document a composition, publish it as a Storybook
-story and reference it with `@storybook`. This is a deliberate Angular-native deviation.
+story and reference it with `@story`. This is a deliberate Angular-native deviation.
+
+**Editable example code.** BetterDocs' "Modify Example Code" edits a transpiled example and
+reruns it in an iframe. docaf does **not** execute arbitrary `@example` code: the native
+preview renders the real Angular component, and its typed inputs are the editing surface.
+This is a deliberate Angular-native difference, not a runtime regression. Use the preview
+controls for input changes, or publish a composed example as an `@story`.
 
 **Wrapper, entry, and styling.** BetterDocs' `component.wrapper` and `component.entry`
 options are React bundler concepts (a wrapper React component and extra bundle imports).
@@ -372,8 +384,7 @@ There is no direct docaf equivalent:
 - Native Angular previews render the real component in the docs page. Provide required
   providers, styles, and assets at component level or through the site stylesheet.
 - There is no per-preview wrapper hook and no generated `.entry.js` in this release.
-- A local stylesheet can be copied with `--static-files` and linked by injecting a
-  `<link rel="stylesheet" ...>` through `--tracking-code`; component styles apply directly.
+- A local stylesheet can be copied with `--css`; component styles apply directly.
 - Storybook previews get their styling from Storybook itself, inside the iframe.
 - BetterDocs' CSS Modules `.postcssrc`, `styled-components` wrapper, and inline-style
   guidance are React/parcel-specific; they do not apply to Angular previews.
@@ -392,7 +403,7 @@ map as follows.
 | `name` | `--project-name <name>` | Display name; defaults to `package.json` `name`, then the directory name. |
 | `logo` | `--logo <path-or-url>` | A local file is copied to the site root; a URL is used as-is. The value is exposed as `__DOCAF_DOCS_CONFIG__.logo` and rendered by the header brand. |
 | `title` | `--title <text>` | HTML `<title>` and header title; defaults to the project name. |
-| `css` | No dedicated flag | Use `--static-files <path>` to copy the stylesheet and `--tracking-code '<link rel="stylesheet" href="style.css">'` to link it, or use component styles. |
+| `css` | `--css <paths...>` | Copies local stylesheets (or accepts `https` URLs) and links them after the built-in stylesheet. Override the `--docs-*` design tokens or any component selector. |
 | `trackingCode` | `--tracking-code <html>` | Injected verbatim into the generated `index.html` `<head>`. |
 | `hideGenerator` | No flag | The generated footer does not contain a generator credit, so the BetterDocs generator line is absent by default. |
 | `navLinks` | `--nav-link "Label=URL"` (repeatable) | Header navigation links; parsed from `label=url`, sorted by label, exposed as `__DOCAF_DOCS_CONFIG__.navLinks`. |
@@ -410,12 +421,14 @@ decaf docs build \
   --nav-link "GitHub=https://github.com/acme/widget-kit" \
   --nav-link "Guide=./workdocs/guide.md" \
   --static-files ./brand \
+  --css ./brand/theme.css \
   --tracking-code '<script async src="https://analytics.example.com/script.js"></script>'
 ```
 
-`--nav-link` and `--static-files` accept comma- or space-separated values as well as repeated
-flags. Invalid `label=url` pairs fail with `DOCAF_CONFIG_CUSTOMIZATION`; non-`https`
-Storybook values fail with `DOCAF_CONFIG_STORYBOOK`.
+`--nav-link`, `--static-files`, and `--css` accept comma- or space-separated values as well as
+repeated flags. Invalid `label=url` pairs or missing `--css` files fail with
+`DOCAF_CONFIG_CUSTOMIZATION`; non-`https` Storybook values fail with
+`DOCAF_CONFIG_STORYBOOK`.
 
 #### Markdown and Mermaid
 
@@ -427,24 +440,39 @@ with its own renderer. Supported syntax includes headings, paragraphs, ordered a
 lists, fenced code blocks with language highlighting, tables, blockquotes, horizontal rules,
 links, images, inline code, and emphasis.
 
-Mermaid is **partial**:
+Mermaid is **supported** with a bundled runtime, matching the BetterDocs `jsdoc-mermaid`
+workflow:
 
-- A fenced ```` ```mermaid ```` block in `@load` Markdown or a description is preserved as
+- A fenced ```` ```mermaid ```` block in `@load` Markdown, a declaration description, or a
+  tutorial is emitted as
   `<pre class="docs-mermaid" data-mermaid="true"><code class="language-mermaid">…</code></pre>`.
-- The default site does not bundle a Mermaid runtime, so the block is emitted but not drawn.
-  This is reported as an unsupported row in the parity matrix.
-- For a rendered diagram, commit a pre-rendered SVG/PNG and embed it with Markdown image
-  syntax, or inject a Mermaid runtime through `--tracking-code` in a site that wants one.
+- The BetterDocs `@mermaid` tag is also supported. A doclet's diagram is published as a
+  `Diagrams` section on its page; a member's diagram is labelled with the member name.
+- `DocsMermaidDirective` scans rendered prose, lazily imports the bundled `mermaid` runtime,
+  and replaces each fence with an accessible SVG diagram (`role="img"`). Diagrams use
+  `securityLevel: "strict"` and are re-rendered when the light/dark theme changes.
+- Rendering happens in the browser, so the diagram follows the same `file://` and static-host
+  paths as the rest of the site. The directive runs outside Angular's zone; it does not block
+  navigation or search.
+- An invalid diagram keeps the original code block visible and adds a readable error message
+  instead of leaving a blank frame.
+- The `mermaid` package is a runtime dependency of docaf; no `jsdoc-mermaid` plugin, CDN script,
+  or `--tracking-code` injection is required.
 
 #### Tutorials, source pages, navigation, search, and default-template options
 
 **Tutorials.** The publisher models tutorials as data records with a route, title,
 description, Markdown content, ordering, and parent/child hierarchy. `@tutorial <name>` links
 a doclet to a tutorial and contributes it to the tutorial page and search index. Tutorials
-are supplied through the programmatic `DecafPublisher` / `DocumentationCompiler` options
-(`tutorials: TutorialDefinition[]`). The CLI does **not** yet expose a tutorials directory;
-a CLI build without programmatic tutorial definitions produces no tutorial pages. This is a
-gap, not a tag limitation, and is listed in the parity matrix.
+are supplied through `--tutorials <paths...>` (Markdown or JSON files and directories, read
+recursively) or through the programmatic `DecafPublisher` / `DocumentationCompiler` options
+(`tutorials: TutorialDefinition[]`). Markdown front matter supports `name`, `title`,
+`description`, `parent`, and `order`. The CLI and the programmatic path use the same merged
+records, routes, navigation group, pages, and search index.
+
+```bash
+docaf build --tutorials ./workdocs/tutorials
+```
 
 ```ts
 import { DocumentationCompiler } from "@decaf-ts/docaf";
@@ -505,21 +533,22 @@ partial), and `GAP` (not supported).
 | `@category` / `@subcategory` navigation | `CategoryPlugin` | P | [`@category` / `@subcategory`](#category--subcategory) | Same tag semantics. |
 | `@component` extraction | `ComponentPlugin`, `AngularComponentExtractor` | P | [`@component`](#component) | Angular only; inherited inputs/outputs supported. |
 | `@component` live preview from `@example` | `PreviewBuilder`, preview registry, `DocsPreviewComponent` | P | [Component previews](#component-previews) | Native Angular preview; self-hosted proof in the e2e suite. |
-| Component wrapper / entry / styling hooks | No React-style wrapper/entry | GAP | [Wrapper, entry, and styling](#component-previews) | Angular-native styling only; no wrapper/entry hook. |
-| `@storybook` iframe reference | `StorybookPlugin`, `DocComponentPreviewModel.kind`, `docs-storybook`, CLI flags | P | [`@storybook`](#storybook-docaf-extension) | New docaf extension. |
+| Editable example code ("Modify Example Code") | Typed preview controls; no in-browser code editor | GAP | [Editable example code](#component-previews) | Deliberate Angular-native difference; composed examples use `@story`. |
+| Component wrapper / entry / styling hooks | No React-style wrapper/entry | GAP | [Wrapper, entry, and styling](#component-previews) | Angular-native styling only; no wrapper/entry hook; `--css` for site styles. |
+| `@story` iframe reference | `StorybookPlugin`, `DocComponentPreviewModel.kind`, `docs-storybook`, CLI flags | P | [`@story`](#story-docaf-extension) | New docaf extension. |
 | `@load` Markdown include | `LoadPlugin`, path hardening | P | [`@load`](#load) | Traversal rejected; missing file is a build error. |
 | `typedef(import(...))` workaround | `ImportTypePlugin` native resolution | P | [`typedef(import(...))`](#typedefimport) | Compat deletion mode available programmatically. |
 | `@optional` | TypeScript `?` plus explicit `@optional` | P | [`@optional`](#optional) | Affects signatures/properties; explicit test exists. |
-| Mermaid diagrams (`jsdoc-mermaid`) | Fenced `mermaid` marked `data-mermaid="true"` | PART | [Markdown and Mermaid](#markdown-and-mermaid) | No bundled diagram runtime; markup only. |
-| Customization: `name`, `logo`, `title`, `css`, `trackingCode`, `hideGenerator`, `navLinks`, `search`, `staticFiles` | CLI flags and renderer config | PART | [Customization keys](#customization-keys) | `css` has no dedicated flag; `hideGenerator` is implicit; `search` is always on. |
+| Mermaid diagrams (`jsdoc-mermaid`) | Fenced `mermaid` and `@mermaid` tags hydrated by the bundled Mermaid runtime and `DocsMermaidDirective` | P | [Markdown and Mermaid](#markdown-and-mermaid) | Lazy-loaded, theme-aware, strict-security SVG rendering; tags become a Diagrams section. |
+| Customization: `name`, `logo`, `title`, `css`, `trackingCode`, `hideGenerator`, `navLinks`, `search`, `staticFiles` | CLI flags and renderer config | P | [Customization keys](#customization-keys) | `--css` overrides the built-in stylesheet; `hideGenerator` is implicit; `search` is always on. |
 | Search | `SearchIndexBuilder`, search UI | P | [Tutorials, source pages, navigation, search](#tutorials-source-pages-navigation-search-and-default-template-options) | Always generated. |
 | Navigation tree, breadcrumbs, TOC, related symbols | Existing Angular components | P | [Navigation](#tutorials-source-pages-navigation-search-and-default-template-options) | Restyled in place. |
-| Tutorials and `@tutorial` | `TutorialBuilder`, tutorial pages | PART | [Tutorials](#tutorials-source-pages-navigation-search-and-default-template-options) | Programmatic publisher supports them; no CLI tutorials option yet. |
+| Tutorials and `@tutorial` | `TutorialBuilder`, `--tutorials`, tutorial pages and navigation | P | [Tutorials](#tutorials-source-pages-navigation-search-and-default-template-options) | Markdown/JSON files or directories, front matter, hierarchy, and `@tutorial` links. |
 | Source pages | `SourcePublisher`, source page | P | [Source pages](#tutorials-source-pages-navigation-search-and-default-template-options) | Location metadata only. |
 | Class/interface pages | Existing page kinds | P | [TypeScript support](#typescript-support) | Rendered from the snapshot. |
 | Module/namespace/event/mixin pages | `LinkRegistry` + `PageBuilder` kinds | P | [Navigation](#tutorials-source-pages-navigation-search-and-default-template-options) | Event page gap fixed in this release. |
 | Default template options (`readme`, `recurse`, `encoding`, `destination`) | CLI `--include`, `--output`, UTF-8 | PART | [Default-template options](#tutorials-source-pages-navigation-search-and-default-template-options) | `readme` is not used; home page is generated. |
-| Static files / tutorials directory | `--static-files`; developer tutorial source programmatic only | PART | [Customization keys](#customization-keys) | Static files supported; tutorials directory not exposed by the CLI. |
+| Static files / tutorials directory | `--static-files`; `--tutorials` | P | [Customization keys](#customization-keys) | Static files copied verbatim; tutorial files/directories read recursively. |
 
 #### Deviations and unsupported rows
 
@@ -532,14 +561,10 @@ deviations rather than presented as working features:
 2. **Mixed-component previews.** Native previews render the documented Angular component
    with controls; they do not execute arbitrary example code that composes several
    components. Use a Storybook story for composed examples.
-3. **Mermaid runtime.** Fenced Mermaid blocks are preserved and marked, but no Mermaid
-   runtime is bundled, so the default site does not draw them. Embed a pre-rendered image or
-   inject a runtime if a project needs rendered diagrams.
-4. **Tutorials from the CLI.** The publisher and `@tutorial` support tutorials, but the CLI
-   has no `--tutorials` / tutorials-directory flag yet. Tutorial pages require programmatic
-   publisher input in this release.
-5. **`css` and `hideGenerator` keys.** There is no `--css` flag; use `--static-files` plus
-   `--tracking-code`. There is no generator line to hide, so `hideGenerator` is implicit
-   rather than configurable.
-6. **Default-template link flags.** `cleverLinks` and `monospaceLinks` are not configurable;
+3. **Mermaid runtime.** The bundled runtime renders Mermaid in the browser, not at extraction
+   time. The fence is still present in the snapshot as Markdown; the SVG is produced when the
+   page opens, and a broken diagram falls back to its source plus an error message.
+4. **`hideGenerator` key.** There is no generator line to hide, so `hideGenerator` is
+   implicit rather than configurable. Use `--css` for stylesheet overrides.
+5. **Default-template link flags.** `cleverLinks` and `monospaceLinks` are not configurable;
    docaf renders its own link styles and resolves `@see` through the link registry.

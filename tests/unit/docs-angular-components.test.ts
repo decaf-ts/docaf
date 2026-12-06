@@ -696,4 +696,22 @@ describe("dedicated docs Angular components", () => {
     sidebar.children = [field(DocsElements.NAVIGATION)];
     expect(sidebar.blocks).toHaveLength(1);
   });
+
+  it("renders the build-selected footer slogan from the runtime config", () => {
+    const config = globalThis as { __DOCAF_DOCS_CONFIG__?: unknown };
+    const previous = config.__DOCAF_DOCS_CONFIG__;
+    try {
+      config.__DOCAF_DOCS_CONFIG__ = { slogan: "Brewed for docs." };
+      const footer = new DocsFooterComponent();
+      expect(footer.slogan).toBe("Brewed for docs.");
+
+      config.__DOCAF_DOCS_CONFIG__ = { slogan: "   " };
+      expect(footer.slogan).toBeUndefined();
+
+      config.__DOCAF_DOCS_CONFIG__ = {};
+      expect(footer.slogan).toBeUndefined();
+    } finally {
+      config.__DOCAF_DOCS_CONFIG__ = previous;
+    }
+  });
 });

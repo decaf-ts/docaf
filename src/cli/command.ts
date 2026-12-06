@@ -103,12 +103,14 @@ function addSourceOptions(command: Command): Command {
     .option("--theme <name>", "TDS-compatible theme name (compatibility only)")
     .option("--layout <mappings...>", "TDS-compatible layout mappings (compatibility only)")
     .option("--storybook-url <url>", "Hosted Storybook base URL (https) used to compose iframe URLs")
-    .option("--storybook-allow <origins...>", "Allowed https origins for explicit @storybook-iframe URLs")
+    .option("--storybook-allow <origins...>", "Allowed https origins for explicit @story-iframe URLs")
     .option("--logo <path>", "Logo image path or URL consumed by the renderer")
     .option("--title <title>", "Site title override (defaults to the project name)")
     .option("--nav-link <links...>", 'Header navigation links as "label=url" pairs')
     .option("--tracking-code <code>", "Tracking snippet injected into the generated index.html")
-    .option("--static-files <paths...>", "Files or directories copied verbatim into the generated site");
+    .option("--static-files <paths...>", "Files or directories copied verbatim into the generated site")
+    .option("--css <paths...>", "Extra stylesheets applied after the built-in stylesheet")
+    .option("--tutorials <paths...>", "Markdown/JSON tutorial files or directories");
 }
 
 function addTargetOptions(command: Command): Command {
@@ -153,6 +155,8 @@ function toCliOptions(options: BuildCommandOptions): DocsCliOptions {
     navLinks: options.navLink,
     trackingCode: options.trackingCode,
     staticFiles: options.staticFiles,
+    css: options.css,
+    tutorials: options.tutorials,
     renderer: options.renderer,
     output: options.output,
     baseHref: options.baseHref,

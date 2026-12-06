@@ -197,6 +197,7 @@ export class DocsCliOrchestrator {
       storybookOrigins: this.config.storybook?.origins ?? [],
       publisher: {
         includePrivate: this.config.publisher.includePrivate,
+        tutorials: this.config.tutorials,
       },
       snapshot: {
         id: `docs-${inputs.fingerprint}`,

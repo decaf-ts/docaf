@@ -10,6 +10,7 @@ import { Logging } from "@decaf-ts/logging";
 import { DocsDatabase } from "../../lib/esm/database/index.js";
 import { DocumentationCompiler } from "../../lib/esm/generator/compiler/DocumentationCompiler.js";
 import { AngularDocsBuildTarget } from "../../lib/esm/build/index.js";
+import { resolveTutorialDefinitions } from "../../lib/esm/cli/tutorials.js";
 
 const log = Logging.for("docaf e2e");
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -43,6 +44,7 @@ const INDEXED_SYMBOL_PROBES: readonly (readonly [string, string])[] = [
 ];
 const ARTIFACTS = path.join(ROOT, "tmp/e2e-artifacts");
 const CLASS_ROUTE = "/#/docs/classes/RamAdapter";
+const MERMAID_ROUTE = "/#/docs/interfaces/AdapterConfig";
 const COMPONENT_ROUTE = "/#/docs/components/DocWidgetComponent";
 const NARROW_VIEWPORT = { width: 390, height: 844 };
 const OVERFLOW_CLASS_ROUTE = "/#/docs/classes/RamAdapter";
@@ -126,6 +128,8 @@ async function buildApp(
     baseHref?: string;
     storybookUrl?: string;
     storybookOrigins?: readonly string[];
+    tutorials?: unknown[];
+    css?: string[];
   } = {}
 ): Promise<{
   baseUrl: string;
@@ -145,6 +149,9 @@ async function buildApp(
     rootNames,
     database,
     snapshot: { id: `e2e-${name}`, sourceRevision: "local" },
+    ...(options.tutorials
+      ? { publisher: { tutorials: options.tutorials as never } }
+      : {}),
     ...(options.storybookUrl ? { storybookUrl: options.storybookUrl } : {}),
     ...(options.storybookOrigins
       ? { storybookOrigins: [...options.storybookOrigins] }
@@ -170,6 +177,7 @@ async function buildApp(
       ...(options.storybookOrigins
         ? { storybook: { origins: [...options.storybookOrigins] } }
         : {}),
+      ...(options.css ? { customization: { css: [...options.css] } } : {}),
     },
     components: result.extraction.components,
     previews: [],
@@ -612,7 +620,19 @@ async function main(): Promise<void> {
     fileBuilt = await buildApp("file-mode", SLICE, { baseHref: "./" });
     apps.push(fileBuilt);
     process.stderr.write("building docaf self-hosted docs app\n");
-    docafBuilt = await buildApp("docaf", DOCAF_SOURCE);
+    const themeCss = path.join(ROOT, "tmp/e2e-docaf-theme.css");
+    await fs.writeFile(
+      themeCss,
+      ":root { --docs-accent: rgb(1, 2, 3); --docs-radius: 1px; }\n",
+      "utf8"
+    );
+    docafBuilt = await buildApp("docaf", DOCAF_SOURCE, {
+      tutorials: resolveTutorialDefinitions(
+        path.join(ROOT, "workdocs/tutorials"),
+        ROOT
+      ),
+      css: [themeCss],
+    });
     apps.push(docafBuilt);
     process.stderr.write("launching browser\n");
     const { chromium } = playwright();
@@ -636,6 +656,142 @@ async function main(): Promise<void> {
         heading: await heading.textContent(),
         methods: await methods.textContent(),
       };
+    });
+
+    await test("class page hydrates a mermaid fence into an accessible SVG diagram", async (page) => {
+      await page.goto(`${built!.baseUrl}${MERMAID_ROUTE}`, {
+        waitUntil: "networkidle",
+      });
+      const diagram = page.locator(".docs-mermaid svg").first();
+      await diagram.waitFor({ state: "visible", timeout: 15000 });
+      const state = await page.evaluate(() => {
+        const figure = document.querySelector(".docs-mermaid.docs-mermaid-rendered");
+        const svg = figure?.querySelector("svg");
+        return {
+          rendered: Boolean(figure),
+          svg: Boolean(svg),
+          role: svg?.getAttribute("role") ?? null,
+          label: svg?.getAttribute("aria-label") ?? null,
+          source: (figure as HTMLElement | null)?.dataset?.mermaidSource ?? null,
+        };
+      });
+      assert.ok(state.rendered && state.svg, `mermaid did not render: ${JSON.stringify(state)}`);
+      assert.equal(state.role, "img");
+      assert.equal(state.label, "Mermaid diagram");
+      assert.ok(
+        String(state.source).includes("graph TD"),
+        `mermaid source was not preserved: ${JSON.stringify(state)}`
+      );
+
+      await page.evaluate(() =>
+        document.documentElement.setAttribute("data-theme", "dark")
+      );
+      await page.waitForFunction(
+        () =>
+          document.querySelector<HTMLElement>(
+            ".docs-mermaid.docs-mermaid-rendered"
+          )?.dataset?.mermaidTheme === "dark",
+        undefined,
+        { timeout: 15000 }
+      );
+      const dark = await page.evaluate(() => ({
+        theme:
+          document.querySelector<HTMLElement>(".docs-mermaid")?.dataset
+            ?.mermaidTheme ?? null,
+        svg: Boolean(document.querySelector(".docs-mermaid svg")),
+      }));
+      assert.equal(dark.theme, "dark");
+      assert.equal(dark.svg, true);
+      return { ...state, dark };
+    });
+
+    await test("@mermaid tags publish a Diagrams section and render a labelled member diagram", async (page) => {
+      await page.goto(`${docafBuilt!.baseUrl}/#/docs/classes/DocsPageService`, {
+        waitUntil: "networkidle",
+      });
+      const heading = page.getByRole("heading", {
+        name: "Diagrams",
+        exact: true,
+      });
+      await heading.waitFor({ state: "visible", timeout: 15000 });
+      const diagram = page
+        .locator(".docs-section#section-diagrams .docs-mermaid svg")
+        .first();
+      await diagram.waitFor({ state: "visible", timeout: 15000 });
+      const state = await page.evaluate(() => ({
+        heading: document.querySelector("#section-diagrams h2")?.textContent ?? null,
+        memberHeading:
+          document.querySelector("#section-diagrams h3")?.textContent ?? null,
+        svg: Boolean(
+          document.querySelector("#section-diagrams .docs-mermaid svg")
+        ),
+      }));
+      assert.equal(state.heading, "Diagrams");
+      assert.equal(state.memberHeading, "layoutFor");
+      assert.equal(state.svg, true);
+      return state;
+    });
+
+    await test("tutorial files publish a navigable page with rendered Markdown and Mermaid", async (page) => {
+      await page.goto(`${docafBuilt!.baseUrl}/#/tutorials/For%20Developers`, {
+        waitUntil: "networkidle",
+      });
+      const heading = page.getByRole("heading", {
+        name: "For Developers",
+        level: 1,
+      });
+      await heading.waitFor({ state: "visible", timeout: 15000 });
+      const diagram = page.locator(".docs-tutorial .docs-mermaid svg").first();
+      await diagram.waitFor({ state: "visible", timeout: 15000 });
+      const tutorialLinks = await page
+        .locator(".docs-nav a", { hasText: "For Developers" })
+        .count();
+      const searchInput = page.locator(".docs-search-input").first();
+      await searchInput.fill("For Developers");
+      await page.waitForTimeout(300);
+      const searchResults = await page
+        .locator(".docs-search-results li")
+        .count();
+      assert.ok(tutorialLinks >= 1, "tutorial navigation link was not rendered");
+      assert.ok(searchResults >= 1, "tutorial was not in the search index");
+      return {
+        heading: await heading.textContent(),
+        tutorialLinks,
+        searchResults,
+        svg: true,
+      };
+    });
+
+    await test("--css theme files override design tokens and load after the built-in stylesheet", async (page) => {
+      await page.goto(`${docafBuilt!.baseUrl}/#/docs/classes/DocsPageService`, {
+        waitUntil: "networkidle",
+      });
+      await page.locator(".docs-site-header").first().waitFor({ state: "visible" });
+      const state = await page.evaluate(() => {
+        const links = Array.from(
+          document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
+        ).map((link) => link.getAttribute("href") ?? "");
+        const custom = links.findIndex((href) =>
+          href.includes("e2e-docaf-theme.css")
+        );
+        const builtIn = links.findIndex((href) => href.startsWith("styles"));
+        const styles = getComputedStyle(document.documentElement);
+        return {
+          links,
+          customIndex: custom,
+          builtInIndex: builtIn,
+          accent: styles.getPropertyValue("--docs-accent").trim(),
+          radius: styles.getPropertyValue("--docs-radius").trim(),
+        };
+      });
+      assert.ok(state.customIndex >= 0, "custom theme stylesheet was not linked");
+      assert.ok(
+        state.builtInIndex < state.customIndex,
+        `custom theme is not after the built-in stylesheet: ${JSON.stringify(state)}`
+      );
+      assert.equal(state.accent, "rgb(1, 2, 3)");
+      assert.equal(state.radius, "1px");
+      return state;
     });
 
     await test("class page renders a dedicated docs-source block naming adapter.ts", (page) =>
@@ -1051,6 +1207,32 @@ async function main(): Promise<void> {
         reloaded,
         failedRequests,
       };
+    });
+
+    await test("file:// direct open renders mermaid diagrams without chunk requests", async (page) => {
+      const fileUrl = pathToFileURL(path.join(fileBuilt!.output, "index.html"));
+      fileUrl.hash = MERMAID_ROUTE.replace(/^\//, "");
+      const failedRequests: string[] = [];
+      page.on("requestfailed", (request: any) => {
+        failedRequests.push(
+          `${request.url()} :: ${request.failure()?.errorText ?? "unknown"}`
+        );
+      });
+
+      await page.goto(fileUrl.href, { waitUntil: "load" });
+      await page
+        .locator(".docs-mermaid svg")
+        .first()
+        .waitFor({ state: "visible", timeout: 15000 });
+      const state = await page.evaluate(() => ({
+        protocol: location.protocol,
+        svg: Boolean(document.querySelector(".docs-mermaid svg")),
+        scripts: Array.from(document.scripts).map((script) => script.src),
+      }));
+      assert.equal(state.protocol, "file:");
+      assert.equal(state.svg, true);
+      assert.deepEqual(failedRequests, [], "file:// mermaid requests failed");
+      return { ...state, failedRequests };
     });
 
     await test("sidebar search filters and navigates", async (page) => {

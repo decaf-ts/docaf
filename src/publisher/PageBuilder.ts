@@ -270,6 +270,13 @@ export class PageBuilder {
 
     const description = doclet.classdesc ?? doclet.description;
     if (description) add("description", "markdown", "Description", { content: description });
+    const diagrams = this.diagramsFor(doclet, members, dataset);
+    if (diagrams) {
+      add("diagrams", "markdown", "Diagrams", {
+        content: diagrams.content,
+        docletUids: diagrams.docletUids,
+      });
+    }
     if (doclet.signatureIds.length)
       add("signature", "signature", "Signature", {
         docletUids: [doclet.uid],
@@ -302,6 +309,35 @@ export class PageBuilder {
     if (doclet.sourceId)
       add("source", "source", "Source", { docletUids: [doclet.uid] });
     return sections;
+  }
+
+  private diagramsFor(
+    doclet: DocletModel,
+    members: readonly DocletModel[],
+    dataset: PublicationDataset
+  ): { content: string; docletUids: string[] } | undefined {
+    const groups: { ownerUid: string; label?: string; value: string }[] = [];
+    const collect = (owner: DocletModel, label?: string): void => {
+      const tags = dataset.tags.filter(
+        (tag) => tag.ownerUid === owner.uid && tag.name === "mermaid"
+      );
+      for (const tag of tags) {
+        const value = tag.value?.trim();
+        if (!value) continue;
+        groups.push({ ownerUid: owner.uid, label, value });
+      }
+    };
+    collect(doclet);
+    for (const member of members) collect(member, member.name);
+    if (!groups.length) return undefined;
+    return {
+      content: groups
+        .map(({ label, value }) =>
+          `${label ? `### ${label}\n\n` : ""}\`\`\`mermaid\n${value}\n\`\`\``
+        )
+        .join("\n\n"),
+      docletUids: [...new Set(groups.map((group) => group.ownerUid))],
+    };
   }
 
   private layouts(): DocLayoutModel[] {

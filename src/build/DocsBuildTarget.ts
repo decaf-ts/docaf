@@ -118,6 +118,7 @@ export interface DocsConfig {
     navLinks?: Array<{ label: string; url: string }>;
     trackingCode?: string;
     staticFiles?: string[];
+    css?: string[];
   };
 
   /**

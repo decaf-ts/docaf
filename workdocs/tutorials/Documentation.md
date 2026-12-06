@@ -47,9 +47,14 @@ only those tags produces an empty description.
 | `@category name` | Top-level navigation category |
 | `@subcategory name` | Grouping inside a category |
 | `@component` | Marks an Angular component for extraction; requires an `@Component(...)` decorator. React and Vue components are not extracted |
-| `@storybook <path>` | Adds a Storybook preview from a story file relative to the documented source file; the path is confined to the documented source root |
-| `@storybook-export <name>` | Selects the story export; defaults to `Default` |
-| `@storybook-iframe <https-url>` | Uses an explicit hosted Storybook URL; must be `https` and its origin must be allowed by `--storybook-allow` or `--storybook-url` |
+| `@story <path>` | Adds a Storybook preview from a story file relative to the documented source file; the path is confined to the documented source root |
+| `@story-export <name>` | Selects the story export; defaults to `Default` |
+| `@story-iframe <https-url>` | Uses an explicit hosted Storybook URL; must be `https` and its origin must be allowed by `--storybook-allow` or `--storybook-url` |
+| `@mermaid` | Publishes the tag body as a Mermaid diagram in a `Diagrams` section; the body is raw Mermaid source |
+
+The legacy `@storybook`, `@storybook-export`, and `@storybook-iframe` spellings are accepted as
+aliases for the three `@story` tags. On a member, an `@mermaid` diagram is grouped under the
+member name in the owning page's `Diagrams` section.
 | `@optional` | Marks a parameter, property, or type as explicitly optional, in addition to the TypeScript `?` token |
 | `@deprecated` | Marks the declaration deprecated |
 | `@since version` | Records the introduction version |
@@ -69,26 +74,19 @@ redundant tag records.
 
 - `@menu` and `@category`-style site metadata beyond `@category`/`@subcategory`. The sidebar is
   built from the doclet kind, inheritance, and those two tags.
-- A bundled Mermaid runtime. A fenced ```` ```mermaid ```` block in `@load` content or a
-  description is preserved as `<pre class="docs-mermaid" data-mermaid="true">`, but the default
-  site does not draw it. Commit a pre-rendered SVG/PNG and embed it with Markdown image syntax,
-  or inject a Mermaid runtime through `--tracking-code`.
 - React and Vue component extraction and previews. `@component` is Angular-only; React
   `propTypes`, Vue `props`, and the BetterDocs `component.wrapper` / `component.entry` bundler
   options have no equivalent.
 - Mixed-component native previews. A native preview renders the documented Angular component
   with its controls; it does not execute example code that composes several components. Use an
-  `@storybook` story for a composed example.
-- A tutorials directory on the CLI. Tutorial records and `@tutorial` links are supported by the
-  programmatic publisher, but the CLI has no `--tutorials` flag yet, so a CLI-only build emits
-  no tutorial pages.
+  `@story` story for a composed example.
 - `@private`, `@protected`, `@abstract`, and `@readonly` as behavioral switches. Use TypeScript
   modifiers; docaf reads access, `abstract`, `readonly`, `static`, and `async` from the AST.
 - `@ignore` and `@internal` metadata. Privacy is controlled by the TypeScript modifier and the
   publisher's `includePrivate` setting.
 - JSDoc `@link` navigation inside prose. The text is preserved, but use `@see` for a reference
   that the link registry can resolve.
-- A configuration file. Every setting is a `decaf docs` CLI argument; there is no
+- A configuration file. Every setting is a `docaf` (or `decaf docs`) CLI argument; there is no
   `decafdocs.config.*` or `jsdoc.json` discovery.
 
 ### Comments by declaration
@@ -149,15 +147,15 @@ log. For a hosted Storybook story, add the story tags:
  * @example
  * <caption>Widget</caption>
  * <app-widget [label]="'Hello'"></app-widget>
- * @storybook ./widget.stories.ts
- * @storybook-export Primary
+ * @story ./widget.stories.ts
+ * @story-export Primary
  */
 @Component({ selector: "app-widget", standalone: true, template: "..." })
 export class WidgetComponent {}
 ```
 
 The story id is `<kebab(story-file-basename-without-.stories)>--<kebab(export)>`. Pass
-`--storybook-url` to compose the iframe URL from that id, or use `@storybook-iframe` with an
+`--storybook-url` to compose the iframe URL from that id, or use `@story-iframe` with an
 allowlisted `https` origin. A class can carry both a native preview and a Storybook preview.
 The Storybook iframe is sandboxed (`allow-scripts allow-same-origin`), lazy-loaded, and shows
 loading, error, and "URL not configured" states.
@@ -182,7 +180,8 @@ declarations it is a code block.
 
 `@load` content and descriptions are rendered as Markdown (headings, lists, tables, fenced
 code, blockquotes, links). A fenced ```` ```mermaid ```` block is emitted with
-`data-mermaid="true"` but is not drawn unless the site injects a Mermaid runtime.
+`data-mermaid="true"` and drawn by the bundled Mermaid runtime; the diagram follows the
+light/dark theme and keeps its source plus an error message if the syntax is invalid.
 
 ### Categories and navigation
 
@@ -191,6 +190,54 @@ alphabetically, and declaration order within a group is preserved. Use categorie
 areas, not for every file. `publisher.preserveCategories` and
 `publisher.preserveSubcategories` are accepted in configuration for compatibility, but the
 current release always preserves both on published doclets.
+
+### Theming
+
+Pass one or more stylesheets with `--css`; they are copied into the site and linked after the
+built-in stylesheet. Override the design tokens under `:root` (or
+`[data-theme="dark"]`), or target a component class directly:
+
+```css
+:root {
+  --docs-accent: #b45309;
+  --docs-accent-soft: #fff7ed;
+  --docs-font-body: "IBM Plex Sans", sans-serif;
+  --docs-code-keyword: #c084fc;
+}
+
+.docs-site-header {
+  border-bottom-width: 2px;
+}
+```
+
+The token families cover surfaces/text, accents and states, typography and layout, code
+blocks, motion, and focus rings (see the [docaf extras guide](../6b-DocafExtras.md#theming)).
+
+### Tutorials
+
+Tutorials are Markdown or JSON files passed with `--tutorials`; directories are read
+recursively. The file stem is the tutorial name used by `@tutorial`, the first heading is the
+title, and the first paragraph is the description. A leading front-matter block can override
+`name`, `title`, `description`, `parent`, and `order`:
+
+```markdown
+---
+title: Getting started
+order: 1
+parent: guides
+---
+
+# Getting started
+
+Install docaf, then build the docs.
+```
+
+```bash
+docaf build --tutorials ./workdocs/tutorials
+```
+
+Tutorials are published as pages, added to the navigation tree, and included in the search
+index. Link a doclet to one with `@tutorial getting-started`.
 
 ### Writing style
 
@@ -206,7 +253,8 @@ current release always preserves both on published doclets.
 
 ```bash
 npm run lint          # catches malformed comments through the TypeScript parser
-npm run docs          # regenerate README and the API site
+npm run docs          # regenerate README and the API site via the direct docaf binary
+npm run docs:decaf    # the same self-hosted build through `decaf docs build`
 npm run test:parity   # required when changing the type converter or JSDoc handling
 ```
 
@@ -218,4 +266,5 @@ For the full picture of what the generator emits, see the source under `src/gene
 parity fixtures under `tests/fixtures/parity/`. The complete BetterDocs tag and configuration
 mapping is in [the compatibility guide](../6a-BetterDocsCompatibility.md); the CLI, snapshot,
 renderer, Docker, and programmatic contracts are in [the docaf extras guide](../6b-DocafExtras.md)
-and [CLI.md](../../CLI.md).
+and [CLI.md](../../CLI.md), and the rendered UI comparison is in the
+[UI and feature parity guide](../6c-UiParity.md).

@@ -13,7 +13,33 @@ docker build -t ghcr.io/decaf-ts/docaf:latest .
 
 The build compiles the package, prunes development dependencies, and installs
 the published `@decaf-ts/cli` next to it, so `decaf docs ...` works without
-`npm-link` or a project-local install.
+`npm-link` or a project-local install. The package's direct `docaf` binary is
+linked as well, so `docaf build ...` works in the same image.
+
+### Self-contained docs target
+
+The Dockerfile has two stages that build this repository's own documentation
+inside the image, with no mounted project, host `node_modules`, or npm install:
+
+```bash
+# Serve the generated site with nginx.
+docker build --target docs-site -t ghcr.io/decaf-ts/docaf-docs:local .
+docker run --rm -p 8080:80 ghcr.io/decaf-ts/docaf-docs:local
+
+# Or copy the static site out of the builder stage.
+docker build --target docs -t ghcr.io/decaf-ts/docaf-docs:builder .
+docker create --name docaf-docs ghcr.io/decaf-ts/docaf-docs:builder
+docker cp docaf-docs:/opt/docaf/docs ./docs
+docker rm docaf-docs
+```
+
+The `docs` stage runs `npm run readme` and
+`node ./bin/docaf.mjs build --tsconfig ./tsconfig.json --include "src/**/*.ts"
+--tutorials ./workdocs/tutorials`. It uses the same direct `docaf` binary that
+the npm package exposes, including the bundled Mermaid runtime, tutorial pages,
+and footer slogan selection. The default build (no `--target`) still produces
+the CLI runtime image; `docs` and `docs-site` are opt-in targets so the
+published image stays small.
 
 ### Private registry token (BuildKit secret)
 
@@ -122,6 +148,18 @@ directory at `/output`:
 
 ```bash
 docker run --rm \
+  -v "$PWD:/workspace" \
+  -v "$PWD/dist:/output" \
+  ghcr.io/decaf-ts/docaf:latest \
+  build --tsconfig /workspace/tsconfig.json --include "src/**/*.ts" \
+  --output /output/docs --base-href ./
+```
+
+The direct binary exposes the same commands. Because the default entrypoint is
+`decaf docs`, override it to run `docaf` itself:
+
+```bash
+docker run --rm --entrypoint docaf \
   -v "$PWD:/workspace" \
   -v "$PWD/dist:/output" \
   ghcr.io/decaf-ts/docaf:latest \

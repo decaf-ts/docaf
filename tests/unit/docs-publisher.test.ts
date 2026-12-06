@@ -755,6 +755,50 @@ describe("PageBuilder", () => {
       )
     );
   });
+
+  it("publishes @mermaid tags as a Diagrams section with member labels", () => {
+    const data = dataset();
+    const alphaUid = DocsIds.doclet(PACKAGE, "Alpha");
+    const run = data.doclets.find(
+      (doclet) => doclet.memberofUid === alphaUid && doclet.name === "run"
+    )!;
+    data.tags.push(
+      new DocTagModel({
+        uid: DocsIds.tag(alphaUid, "mermaid", 0),
+        ownerUid: alphaUid,
+        name: "mermaid",
+        value: "graph TD\n  Alpha --> Beta",
+      }),
+      new DocTagModel({
+        uid: DocsIds.tag(run.uid, "mermaid", 0),
+        ownerUid: run.uid,
+        name: "mermaid",
+        value: "sequenceDiagram\n  A->>B: run",
+      })
+    );
+    new SignatureBuilder().process(data);
+    const links = new LinkRegistry();
+    links.register(data.doclets);
+
+    const publication = new PageBuilder().build(data, links);
+    const page = publication.pages.find(
+      (candidate) => candidate.uid === DocsIds.page(alphaUid)
+    )!;
+    const section = publication.sections.find(
+      (candidate) =>
+        candidate.pageUid === page.uid && candidate.key === "diagrams"
+    );
+
+    expect(section).toMatchObject({
+      kind: "markdown",
+      title: "Diagrams",
+      docletUids: [alphaUid, run.uid],
+    });
+    expect(section?.content).toContain("```mermaid");
+    expect(section?.content).toContain("graph TD");
+    expect(section?.content).toContain("### run");
+    expect(section?.content).toContain("sequenceDiagram");
+  });
 });
 
 describe("SearchIndexBuilder", () => {

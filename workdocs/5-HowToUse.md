@@ -7,36 +7,48 @@ without changing its sources.
 #### Requirements
 
 - Node.js >= 20 and npm >= 10.
-- `@decaf-ts/cli` installed **in the project** (or globally). It discovers
-  `@decaf-ts/docaf` as a cli-module and exposes it as `decaf docs ...`. No `npm link`
-  is required or supported.
+- `@decaf-ts/docaf`, installed **in the project**. It ships a direct `docaf` binary and is
+  also discovered as a `cli-module` when `@decaf-ts/cli` is installed. Use `docaf build ...`
+  directly, or install `@decaf-ts/cli` and use `decaf docs build ...`. No `npm link` is
+  required or supported.
 - A `tsconfig.json` covering the sources you want to document.
 - Docker only if you use the container image.
 
 #### Quick start
 
-Install the generator and the CLI in the project whose sources you want to document:
+Install the generator in the project whose sources you want to document:
 
 ```bash
-npm install --save-dev @decaf-ts/docaf @decaf-ts/cli
+npm install --save-dev @decaf-ts/docaf
+# optional: also use the shared decaf CLI host
+npm install --save-dev @decaf-ts/cli
 ```
 
 Every option is a CLI argument - there is no configuration file. Validate the source
 selection, take a target-independent snapshot, and build the site:
 
 ```bash
-npx decaf docs init --tsconfig ./tsconfig.json --include "src/**/*.ts"
-npx decaf docs snapshot --tsconfig ./tsconfig.json --include "src/**/*.ts"
+npx docaf init --tsconfig ./tsconfig.json --include "src/**/*.ts"
+npx docaf snapshot --tsconfig ./tsconfig.json --include "src/**/*.ts"
+npx docaf build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
+  --output ./docs --base-href ./
+
+# equivalent when @decaf-ts/cli is installed
 npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
   --output ./docs --base-href ./
 ```
 
-`decaf docs init` validates the source selection and creates the snapshot directory; it never
-writes a config file.
+`docaf init` (or `decaf docs init`) validates the source selection and creates the snapshot
+directory; it never writes a config file.
 
 #### CLI reference
 
 ```bash
+docaf init [options]
+docaf snapshot [options]
+docaf build [options]
+
+# same commands through the decaf CLI host
 decaf docs init [options]
 decaf docs snapshot [options]
 decaf docs build [options]
@@ -62,8 +74,9 @@ Every command accepts the same source and target options:
 - `--configuration <mode>` - Angular build configuration, `production` or `development` (default `production`).
 - `--routing <strategy>` - routing strategy (default and only supported value: `hash`).
 - `--targets <list>` - restricts `build` to the listed renderers (comma or space separated).
-- `--storybook-url <https-url>` / `--storybook-allow <origins...>` - hosted Storybook base URL and explicit `@storybook-iframe` origin allowlist (both `https`).
-- `--logo <path-or-url>`, `--title <text>`, `--nav-link <label=url...>`, `--tracking-code <html>`, `--static-files <paths...>` - site customization.
+- `--storybook-url <https-url>` / `--storybook-allow <origins...>` - hosted Storybook base URL and explicit `@story-iframe` origin allowlist (both `https`).
+- `--logo <path-or-url>`, `--title <text>`, `--nav-link <label=url...>`, `--tracking-code <html>`, `--static-files <paths...>`, `--css <paths...>` - site customization and theming.
+- `--tutorials <paths...>` - Markdown/JSON tutorial files or directories (directories are read recursively; Markdown front matter supports `name`, `title`, `description`, `parent`, and `order`).
 - `--plugins`, `--extractors`, `--theme`, `--layout` - TDS-compatibility values; see [CLI.md](./CLI.md).
 
 Each target builds in a staging directory and is moved into its output directory only
@@ -80,10 +93,10 @@ diagnostics are in [CLI.md](./CLI.md).
 
 There is no `decafdocs.config.*` file and the CLI never looks for one. Every setting is a
 CLI argument; omitted arguments use the defaults in [CLI.md](./CLI.md). This repository runs
-the self-hosted build entirely from arguments:
+the self-hosted build entirely from arguments with its own direct binary:
 
 ```bash
-decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
+node ./bin/docaf.mjs build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
   --exclude "**/*.spec.ts" "**/*.test.ts" "**/*.d.ts" \
   --renderer angular --output ./docs --base-href ./ --configuration production
 ```
@@ -97,17 +110,21 @@ Use `--base-href /` only when the site is always served from the domain root.
 #### Site customization and Storybook
 
 The BetterDocs customization keys map to CLI flags: `--project-name` (`name`), `--logo`,
-`--title`, `--nav-link "Label=URL"` (`navLinks`), `--tracking-code`, and `--static-files`.
-There is no dedicated `--css` flag; copy a stylesheet with `--static-files` and link it via
-`--tracking-code`. The generated footer has no generator credit, so `hideGenerator` needs no
-flag, and search is always generated.
+`--title`, `--nav-link "Label=URL"` (`navLinks`), `--tracking-code`, `--static-files`, and
+`--css`. `--css` copies local stylesheets (or accepts `https` URLs) and links them after the
+built-in stylesheet, so a theme file can override the `--docs-*` design tokens and any
+component selector. The generated footer has no generator credit, so `hideGenerator` needs no
+flag, and search is always generated. The footer also shows one slogan chosen at build time:
+docaf reads `workdocs/assets/slogans.json` from the documented repository, falls back to the
+installed `@decaf-ts/*` package slogans, and finally to the decaf CLI fallback.
 
-`@storybook <path>` / `@storybook-export <name>` on an `@component` class adds a Storybook
+`@story <path>` / `@story-export <name>` on an `@component` class adds a Storybook
 preview. Set `--storybook-url https://...` to compose iframe URLs, or use
-`@storybook-iframe https://...` with an origin allowed by `--storybook-allow`. The iframe is
+`@story-iframe https://...` with an origin allowed by `--storybook-allow`. The iframe is
 sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. The full
 mapping is in the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md); CLI,
-diagnostics, snapshot, and renderer details are in the [docaf extras guide](./workdocs/6b-DocafExtras.md).
+diagnostics, snapshot, and renderer details are in the [docaf extras guide](./workdocs/6b-DocafExtras.md);
+the region-by-region UI comparison is in the [UI and feature parity guide](./workdocs/6c-UiParity.md).
 
 #### Generated site architecture (Angular renderer)
 
@@ -125,7 +142,10 @@ semantic tags (for example `docs.text`, `docs.code`, `docs.members`) via
 `AngularDocsRendererAdapter`, so the same tags stay portable across renderer targets.
 Component previews referenced by the snapshot are wired through a generated preview
 registry injected under the `DOCS_ANGULAR_PREVIEWS` token and rendered by the same
-component set.
+component set. Markdown prose (descriptions, `@load` content, and tutorials) is rendered
+natively; fenced `mermaid` blocks and `@mermaid` tags are hydrated by the bundled Mermaid
+runtime through `DocsMermaidDirective`, with theme-aware SVG rendering and a
+source-plus-error fallback.
 
 #### Docker
 
@@ -169,6 +189,16 @@ snapshot in the output mount:
 
 ```bash
 bin/docker-smoke.sh
+```
+
+The image also links the package's direct `docaf` binary, so
+`docker run --entrypoint docaf <image> build ...` works alongside the default
+`build ...` after the `decaf docs` entrypoint. The self-contained
+`docs` and `docs-site` stages build this repository's own site without a mounted project:
+
+```bash
+docker build --target docs-site -t ghcr.io/decaf-ts/docaf-docs:local .
+docker run --rm -p 8080:80 ghcr.io/decaf-ts/docaf-docs:local
 ```
 
 Image build, registry-token handling, mount permissions, smoke-test variables, CI

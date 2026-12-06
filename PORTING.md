@@ -80,13 +80,19 @@ Upstream sources examined for this port:
   records.
 - **Markdown rendering.** Descriptions and `@load` content are rendered by
   docaf's Markdown renderer. A fenced `mermaid` block is preserved with
-  `data-mermaid="true"` for an external renderer; docaf does not bundle a
-  Mermaid runtime.
+  `data-mermaid="true"` and hydrated in the browser by the bundled Mermaid
+  runtime (`DocsMermaidDirective`), so diagrams render without a CDN script or
+  the `jsdoc-mermaid` plugin. The BetterDocs `@mermaid` tag is ported too:
+  `PageBuilder` publishes it as a `Diagrams` section (member tags are labelled
+  with the member name).
 - **Site customization.** BetterDocs `templates["better-docs"]` keys map to CLI
   flags (`--project-name`, `--logo`, `--title`, `--nav-link`,
-  `--tracking-code`, `--static-files`); the Angular target embeds them into the
-  generated site. `hideGenerator` is implicit because there is no generator
-  credit, and search is always generated.
+  `--tracking-code`, `--static-files`, `--css`); the Angular target embeds them
+  into the generated site. `--css` stylesheets are linked after the built-in
+  design-token stylesheet. `hideGenerator` is implicit because there is no generator
+  credit, and search is always generated. The footer slogan is chosen at build
+  time from the documented repository's `workdocs/assets/slogans.json`, then
+  from installed `@decaf-ts/*` packages, then from the decaf CLI fallback.
 - **Richer page kinds.** Module, namespace, event, and mixin doclets each
   receive their own page kind and route, alongside classes, interfaces,
   functions, typedefs, enums, externals, and tutorials.
@@ -96,9 +102,11 @@ Upstream sources examined for this port:
 These features have no BetterDocs counterpart. They are docaf extensions, not
 parity claims:
 
-- **`@storybook` previews.** `@storybook <path>`, `@storybook-export <name>`,
-  and `@storybook-iframe <https-url>` add a `kind: "storybook"` preview to the
+- **`@story` previews.** `@story <path>`, `@story-export <name>`,
+  and `@story-iframe <https-url>` add a `kind: "storybook"` preview to the
   existing component-preview pipeline (`src/generator/betterdocs/StorybookPlugin.ts`).
+  The legacy `@storybook`, `@storybook-export`, and `@storybook-iframe` spellings are
+  accepted as aliases.
   Story paths are confined to the documented source root; explicit iframe URLs
   must be `https` and are restricted to `--storybook-allow` / `--storybook-url`
   origins. The Angular renderer draws them in a sandboxed iframe

@@ -17,9 +17,12 @@ function tagValue(tag: DocTagModel | undefined): string {
 
 function findTag(
   tags: readonly DocTagModel[],
-  name: string
+  name: string,
+  legacyName?: string
 ): DocTagModel | undefined {
-  return tags.find((tag) => tag.name === name);
+  const tag = tags.find((candidate) => candidate.name === name);
+  if (tag || !legacyName) return tag;
+  return tags.find((candidate) => candidate.name === legacyName);
 }
 
 function kebab(value: string): string {
@@ -78,15 +81,15 @@ function isHttps(value: string): boolean {
 /**
  * @description Configuration for {@link StorybookPlugin}.
  * @summary Supplies the generated docs store that the plugin reads components
- * from and writes previews into, the tag resolver used to read `@storybook`
+ * from and writes previews into, the tag resolver used to read `@story`
  * tags from each doclet, and the allow-lists that constrain story file paths
  * and iframe origins.
  * @interface StorybookPluginOptions
  * @property {GeneratedDocsStore} store Store used to look up the extracted component and persist storybook previews.
- * @property {TagResolver} resolveTags Resolves the doclet tags scanned for `@storybook`, `@storybook-iframe`, and `@storybook-export`.
- * @property {readonly string[]} [allowedRoots] Directories a `@storybook` file path must resolve within; file-based stories are rejected when this is empty.
+ * @property {TagResolver} resolveTags Resolves the doclet tags scanned for `@story`, `@story-iframe`, and `@story-export` (the legacy `@storybook*` spellings are accepted as aliases).
+ * @property {readonly string[]} [allowedRoots] Directories a `@story` file path must resolve within; file-based stories are rejected when this is empty.
  * @property {string} [storybookUrl] Base URL of a hosted Storybook, used to build `iframe.html` URLs and to allow its origin.
- * @property {readonly string[]} [allowedOrigins] Additional https origins allowed for `@storybook-iframe`; the origin of `storybookUrl` is always allowed.
+ * @property {readonly string[]} [allowedOrigins] Additional https origins allowed for `@story-iframe`; the origin of `storybookUrl` is always allowed.
  * @memberOf module:docaf
  */
 export interface StorybookPluginOptions {
@@ -99,10 +102,12 @@ export interface StorybookPluginOptions {
 
 /**
  * @description BetterDocs plugin that turns Storybook tags on a component doclet into a storybook preview entry.
- * @summary Handles the `@storybook` (relative story file) and
- * `@storybook-iframe` (explicit https URL) tags on doclets that also carry an
+ * @summary Handles the `@story` (relative story file) and
+ * `@story-iframe` (explicit https URL) tags on doclets that also carry an
  * `@component` class, resolving the story id from the file/export name or from
- * the iframe `id` query parameter. Story file paths must be relative, must
+ * the iframe `id` query parameter. The legacy `@storybook`,
+ * `@storybook-export`, and `@storybook-iframe` spellings remain accepted as
+ * aliases. Story file paths must be relative, must
  * resolve inside one of {@link StorybookPluginOptions.allowedRoots}, and must
  * exist; iframe URLs must use https and belong to an allowed origin. A valid
  * story becomes a {@link DocComponentPreviewModel} of kind `"storybook"`, is
@@ -158,7 +163,7 @@ export class StorybookPlugin implements DecafDocsPlugin {
   }
 
   /**
-   * @description Creates a storybook preview for a doclet that carries a storybook tag.
+   * @description Creates a Storybook preview for a doclet that carries an `@story` tag.
    * @summary Resolves the doclet tags, requires a matching extracted component,
    * validates the requested story file or iframe URL, derives the story id, and
    * registers a `"storybook"` preview in the store. Emits `DOCAF_STORYBOOK_*`
@@ -169,20 +174,21 @@ export class StorybookPlugin implements DecafDocsPlugin {
    */
   newDoclet(doclet: DocletModel, source: DocsSourceContext): void {
     const tags = this.resolveTags(doclet);
-    const fileTag = findTag(tags, "storybook");
-    const iframeTag = findTag(tags, "storybook-iframe");
+    const fileTag = findTag(tags, "story", "storybook");
+    const iframeTag = findTag(tags, "story-iframe", "storybook-iframe");
     if (!fileTag && !iframeTag) return;
 
     const component = this.componentFor(doclet);
     if (!component) {
       source.diagnostics.warning(
         "DOCAF_STORYBOOK_COMPONENT_MISSING",
-        `@storybook requires an @component class; ${doclet.longname} has no extracted component`
+        `@story requires an @component class; ${doclet.longname} has no extracted component`
       );
       return;
     }
 
-    const exportName = tagValue(findTag(tags, "storybook-export")) || "Default";
+    const exportName =
+      tagValue(findTag(tags, "story-export", "storybook-export")) || "Default";
     let storybookFile: string | undefined;
     let iframeUrl: string | undefined;
 
@@ -191,14 +197,14 @@ export class StorybookPlugin implements DecafDocsPlugin {
       if (!requested) {
         source.diagnostics.error(
           "DOCAF_STORYBOOK_PATH",
-          `@storybook on ${doclet.longname} is missing a story file path`
+          `@story on ${doclet.longname} is missing a story file path`
         );
         return;
       }
       if (path.isAbsolute(requested)) {
         source.diagnostics.error(
           "DOCAF_STORYBOOK_PATH",
-          `@storybook path "${requested}" must be relative to the documented source`
+          `@story path "${requested}" must be relative to the documented source`
         );
         return;
       }
@@ -207,14 +213,14 @@ export class StorybookPlugin implements DecafDocsPlugin {
       if (!resolved) {
         source.diagnostics.error(
           "DOCAF_STORYBOOK_TRAVERSAL",
-          `@storybook path "${requested}" escapes the documented source root`
+          `@story path "${requested}" escapes the documented source root`
         );
         return;
       }
       if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
         source.diagnostics.error(
           "DOCAF_STORYBOOK_MISSING",
-          `@storybook file "${requested}" does not exist`
+          `@story file "${requested}" does not exist`
         );
         return;
       }
@@ -226,7 +232,7 @@ export class StorybookPlugin implements DecafDocsPlugin {
       if (!explicitUrl || !isHttps(explicitUrl)) {
         source.diagnostics.error(
           "DOCAF_STORYBOOK_URL",
-          `@storybook-iframe on ${doclet.longname} must be an https URL`
+          `@story-iframe on ${doclet.longname} must be an https URL`
         );
         return;
       }
@@ -234,7 +240,7 @@ export class StorybookPlugin implements DecafDocsPlugin {
       if (!origin || !this.origins.has(origin)) {
         source.diagnostics.error(
           "DOCAF_STORYBOOK_ORIGIN",
-          `@storybook-iframe origin "${origin ?? explicitUrl}" is not allowed; configure --storybook-allow or --storybook-url`
+          `@story-iframe origin "${origin ?? explicitUrl}" is not allowed; configure --storybook-allow or --storybook-url`
         );
         return;
       }

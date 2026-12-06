@@ -11,6 +11,8 @@
 
 #include "./workdocs/6b-DocafExtras.md"
 
+#include "./workdocs/6c-UiParity.md"
+
 #include "./workdocs/7-Social.md"
 
 #include "./workdocs/99-Footer.md"

@@ -10,6 +10,7 @@
  */
 export * from "./types";
 export * from "./config";
+export * from "./tutorials";
 export * from "./inputs";
 export * from "./targets";
 export * from "./orchestrator";

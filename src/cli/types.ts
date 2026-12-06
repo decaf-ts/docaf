@@ -1,4 +1,5 @@
 import type { DocsSnapshotV1 } from "../snapshot";
+import type { TutorialDefinition } from "../publisher/TutorialBuilder";
 
 /**
  * @description Framework-neutral decaf docs configuration.
@@ -130,18 +131,27 @@ export interface DecafDocsConfig {
   };
 
   /**
-   * Storybook hosting settings consumed by the `@storybook` preview pipeline.
+   * Storybook hosting settings consumed by the `@story` preview pipeline.
    *
    * `url` is the hosted Storybook base used to compose iframe URLs from story
-   * ids; `allow` restricts which origins explicit `@storybook-iframe` URLs may
+   * ids; `allow` restricts which origins explicit `@story-iframe` URLs may
    * use. Both must be https.
    */
   storybook?: {
     /** Base URL of a hosted Storybook (https). */
     url?: string;
-    /** Origins allowed for explicit `@storybook-iframe` URLs (https). */
+    /** Origins allowed for explicit `@story-iframe` URLs (https). */
     allow?: string[];
   };
+
+  /**
+   * Tutorial Markdown/JSON files or directories.
+   *
+   * Directories are read recursively. Markdown tutorials support a leading
+   * front-matter block (`name`, `title`, `description`, `parent`, `order`);
+   * JSON files may contain one tutorial, an array, or a `tutorials` array.
+   */
+  tutorials?: string[];
 
   /**
    * Site customization values the renderer consumes.
@@ -160,6 +170,8 @@ export interface DecafDocsConfig {
     trackingCode?: string;
     /** Files or directories copied verbatim into the generated site. */
     staticFiles?: string[];
+    /** Extra stylesheets applied after the built-in stylesheet. */
+    css?: string[];
   };
 
   /**
@@ -275,11 +287,14 @@ export interface ResolvedDocsConfig {
     includePrivate: boolean;
   };
 
+  /** Tutorial records resolved from `--tutorials` files/directories. */
+  tutorials?: TutorialDefinition[];
+
   /** Storybook hosting settings resolved for this run. */
   storybook: {
     /** Base URL of a hosted Storybook (https), when configured. */
     url?: string;
-    /** Allowed origins for explicit `@storybook-iframe` URLs (https). */
+    /** Allowed origins for explicit `@story-iframe` URLs (https). */
     origins: string[];
   };
 
@@ -295,6 +310,8 @@ export interface ResolvedDocsConfig {
     trackingCode?: string;
     /** Files or directories copied verbatim into the generated site. */
     staticFiles: string[];
+    /** Extra stylesheets applied after the built-in stylesheet. */
+    css: string[];
   };
 
   /** Snapshot storage locations resolved for this run. */
@@ -412,7 +429,7 @@ export interface DocsCliOptions {
   /** Base URL of a hosted Storybook used to compose iframe URLs from story ids. */
   storybookUrl?: string;
 
-  /** Origins allowed for explicit `@storybook-iframe` URLs. */
+  /** Origins allowed for explicit `@story-iframe` URLs. */
   storybookAllow?: string | string[];
 
   /** Logo image path or URL consumed by the renderer branding slot. */
@@ -429,6 +446,12 @@ export interface DocsCliOptions {
 
   /** Files or directories copied verbatim into the generated site. */
   staticFiles?: string | string[];
+
+  /** Extra stylesheet files or https URLs applied after the built-in stylesheet. */
+  css?: string | string[];
+
+  /** Tutorial Markdown/JSON files or directories (recursive for directories). */
+  tutorials?: string | string[];
 }
 
 /**

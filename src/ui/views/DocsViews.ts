@@ -591,7 +591,7 @@ export class DocsPreviewView extends Model {
  * @summary Binds to the "docs.storybook" element and renders the storybook
  * preview entry (story id, file/export, and resolved iframe URL) through the
  * dedicated sandboxed iframe component. Built by DocsPageService when the
- * component carries an `@storybook` preview.
+ * component carries an `@story` preview.
  * @class DocsStorybookView
  * @category UI
  */

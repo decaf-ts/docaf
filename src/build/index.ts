@@ -10,3 +10,4 @@
  */
 export * from "./DocsBuildTarget";
 export * from "./AngularDocsBuildTarget";
+export * from "./slogans";

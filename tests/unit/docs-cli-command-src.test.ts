@@ -50,6 +50,8 @@ const SOURCE_OPTIONS = [
   "--nav-link",
   "--tracking-code",
   "--static-files",
+  "--css",
+  "--tutorials",
 ];
 
 const TARGET_OPTIONS = [

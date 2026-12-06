@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsMermaidDirective } from "../docs-mermaid/docs-mermaid.directive";
 
 /**
  * @description Renders the root site layout of a documentation page.
@@ -17,7 +18,8 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-site-layout",
   standalone: true,
   imports: [
-    ComponentRendererComponent
+    ComponentRendererComponent,
+    DocsMermaidDirective,
   ],
   templateUrl: "./docs-site-layout.component.html",
   styleUrl: "./docs-site-layout.component.css",

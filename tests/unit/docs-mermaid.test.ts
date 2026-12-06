@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { renderMarkdown } from "../../src/for-angular/components/docs-shared";
+import { REPO_ROOT } from "../support/harness";
 
 function fence(language: string, body: readonly string[]): string {
   return ["```" + language, ...body, "```"].join("\n");
@@ -35,5 +38,32 @@ describe("renderMarkdown mermaid fences", () => {
     expect(html).toContain("docs-tok-keyword");
     expect(html).toContain(">const<");
     expect(html).not.toContain("docs-mermaid");
+  });
+});
+
+describe("Mermaid browser hydration", () => {
+  const directive = fs.readFileSync(
+    path.join(
+      REPO_ROOT,
+      "src",
+      "for-angular",
+      "components",
+      "docs-mermaid",
+      "docs-mermaid.directive.ts"
+    ),
+    "utf8"
+  );
+
+  it("scans rendered prose and lazily loads the bundled runtime", () => {
+    expect(directive).toContain('selector: "[docsMermaid]"');
+    expect(directive).toContain('import("mermaid")');
+    expect(directive).toContain("pre.docs-mermaid");
+  });
+
+  it("renders with strict security, theme awareness, and an error fallback", () => {
+    expect(directive).toContain('securityLevel: "strict"');
+    expect(directive).toContain("data-theme");
+    expect(directive).toContain("docs-mermaid-error-message");
+    expect(directive).toContain('setAttribute("role", "img")');
   });
 });

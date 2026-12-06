@@ -690,8 +690,9 @@ function slugify(value: string): string {
 /**
  * @description Renders a markdown subset into escaped, structured HTML.
  * @summary Supports fenced code blocks (highlighted via {@link highlightCode}),
- * headings (with stable, deduplicated slug ids), horizontal rules, block
- * quotes, pipe tables, ordered and unordered lists, and paragraphs. Inline
+ * fenced `mermaid` diagrams (marked for the browser Mermaid runtime), headings
+ * (with stable, deduplicated slug ids), horizontal rules, block quotes, pipe
+ * tables, ordered and unordered lists, and paragraphs. Inline
  * rendering supports backtick code spans, `{@link ...}` JSDoc references,
  * `[label](href)` links (external links get rel="noopener noreferrer"), bold,
  * italic, and strikethrough. All text is HTML-escaped before inline markup is

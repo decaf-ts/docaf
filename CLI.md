@@ -1,12 +1,12 @@
 # Documentation CLI
 
-`@decaf-ts/docaf` ships a `decaf docs` command that extracts TypeScript sources, publishes the target-independent documentation snapshot, and builds renderer output from that snapshot.
+`@decaf-ts/docaf` ships a direct `docaf` command and a `decaf docs` command that extract TypeScript sources, publish the target-independent documentation snapshot, and build renderer output from that snapshot.
 
 ## Requirements
 
 - Node.js >= 20 and npm >= 10
-- `@decaf-ts/cli` installed globally or in the project (it discovers `cli-module` files in `node_modules/@decaf-ts`)
-- `@decaf-ts/docaf` installed in the project
+- `@decaf-ts/docaf` installed in the project (provides the `docaf` binary and the `cli-module`)
+- Optional: `@decaf-ts/cli` installed globally or in the project (it discovers the `cli-module` and exposes the same commands as `decaf docs`)
 - A `tsconfig.json` for the documented sources
 
 The Angular renderer toolchain (`@angular/cli`, `@angular/build`, `@angular/compiler-cli`) is installed with `@decaf-ts/docaf`.
@@ -14,12 +14,17 @@ The Angular renderer toolchain (`@angular/cli`, `@angular/build`, `@angular/comp
 ## Commands
 
 Run the commands from the package root (the directory containing `tsconfig.json`). Every
-setting is a CLI argument; the CLI never reads or discovers a configuration file.
+setting is a CLI argument; the CLI never reads or discovers a configuration file. The direct
+binary and the decaf CLI host are equivalent:
 
 ```bash
-decaf docs init     # validate the source selection and prepare the snapshot directory
-decaf docs snapshot # extract + publish + write the snapshot
-decaf docs build    # snapshot, then build the selected renderer targets
+docaf init          # validate the source selection and prepare the snapshot directory
+docaf snapshot      # extract + publish + write the snapshot
+docaf build         # snapshot, then build the selected renderer targets
+
+decaf docs init     # same commands through @decaf-ts/cli
+decaf docs snapshot
+decaf docs build
 ```
 
 ### Options
@@ -47,12 +52,14 @@ All three subcommands accept the same source and target options.
 | `--theme <name>` | docs stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
 | `--storybook-url <https-url>` | none | Hosted Storybook base URL used to compose `iframe.html?id=<storyId>` preview URLs |
-| `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@storybook-iframe` URLs |
+| `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@story-iframe` URLs |
 | `--logo <path-or-url>` | none | Logo image path or URL consumed by the renderer |
 | `--title <text>` | project name | Site/HTML title override |
 | `--nav-link <label=url...>` | none | Header navigation links; repeat the flag for more than one link |
 | `--tracking-code <html>` | none | Snippet injected verbatim into the generated `index.html` head |
 | `--static-files <paths...>` | none | Files or directories copied verbatim into the generated site root |
+| `--css <paths...>` | none | Extra stylesheets copied into the site and applied after the built-in stylesheet |
+| `--tutorials <paths...>` | none | Markdown/JSON tutorial files or directories; directories are read recursively |
 
 `--renderer` and `--targets` are mutually exclusive when both are supplied.
 
@@ -65,18 +72,35 @@ The customization flags map the BetterDocs `templates["better-docs"]` keys and `
 - `--logo` copies a local image into the site root (or uses a URL) and exposes it through `__DOCAF_DOCS_CONFIG__`;
 - `--nav-link "Label=URL"` adds header links, sorted by label;
 - `--tracking-code` injects the snippet into `index.html`;
-- `--static-files` copies files or directories into the public site root.
+- `--static-files` copies files or directories into the public site root;
+- `--css <paths...>` copies local stylesheets (or accepts `https` URLs) and links them after
+  the built-in stylesheet, so they can override any design token or component rule.
 
-There is no dedicated `--css` flag. Copy a stylesheet with `--static-files` and link it with `--tracking-code`. There is no generator credit to hide, so `hideGenerator` needs no flag. Search is always generated.
+The generated stylesheet is driven by `--docs-*` custom properties (colors, typography,
+spacing, radii, code tokens, borders, and shadows). A theme file can override the tokens and
+then any component selector:
 
-`@storybook` previews use the same component pipeline:
+```css
+:root {
+  --docs-accent: #b45309;
+  --docs-accent-soft: #fff7ed;
+  --docs-radius: 2px;
+  --docs-font-body: "IBM Plex Sans", sans-serif;
+  --docs-code-keyword: #c084fc;
+}
+```
+
+There is no generator credit to hide, so `hideGenerator` needs no flag. Search is always
+generated.
+
+`@story` previews use the same component pipeline:
 
 ```bash
-decaf docs build --storybook-url https://stories.example.com \
+docaf build --storybook-url https://stories.example.com \
   --storybook-allow https://stories.example.com
 ```
 
-Both Storybook values must be `https`. `--storybook-url` composes iframe URLs for stories that use `@storybook <path>`; `--storybook-allow` restricts explicit `@storybook-iframe` origins. See the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md) for the tag syntax and the [docaf extras guide](./workdocs/6b-DocafExtras.md) for the iframe security contract.
+Both Storybook values must be `https`. `--storybook-url` composes iframe URLs for stories that use `@story <path>`; `--storybook-allow` restricts explicit `@story-iframe` origins. The legacy `@storybook`, `@storybook-export`, and `@storybook-iframe` tags are accepted as aliases. See the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md) for the tag syntax and the [docaf extras guide](./workdocs/6b-DocafExtras.md) for the iframe security contract.
 
 ### Path arguments and trust
 
@@ -140,6 +164,16 @@ docaf writes its snapshot and build cache under the project root before targets 
 `/workspace` cannot be mounted read-only; keep generated output out of the source tree by
 writing targets to `/output` instead.
 
+The image also links the package's direct `docaf` binary, so
+`docker run --entrypoint docaf <image> build ...` works alongside the `decaf docs` entrypoint.
+The self-contained `docs` and `docs-site` stages build this repository's own site without a
+mounted project:
+
+```bash
+docker build --target docs-site -t decaf-ts/docaf-docs:local .
+docker run --rm -p 8080:80 decaf-ts/docaf-docs:local
+```
+
 The image runs as the non-root `node` user, reads registry tokens through a BuildKit secret,
 and ships `bin/docker-smoke.sh` for an end-to-end check. See [DOCKER.md](./DOCKER.md) for
 image build, secret mounting, permission handling, the smoke script, and the CSP/hosting
@@ -150,12 +184,15 @@ recommendation.
 - Renderers: `angular`
 - Component extractors: `angular`
 - Plugins: `typescript`, `category`, `component`, `import-types`, `load`
-- Built-in preview pipeline: native Angular component previews and `@storybook` previews
+- Built-in preview pipeline: native Angular component previews and `@story` previews
+- Markdown: headings, lists, tables, code, links, and Mermaid diagrams (fenced blocks and `@mermaid` tags, bundled runtime)
+- Tutorials: Markdown/JSON files or directories via `--tutorials` (pages, navigation group, search)
+- Theming: `--css` stylesheets linked after the built-in design-token stylesheet
 - Routing: `hash`
 - Target configuration: `production` or `development`
 
 `--plugins`, `--theme`, and `--layout` are accepted with a compatibility warning and use the
-built-in behavior. Unknown plugin or extractor names are rejected. The `@storybook` plugin is
+built-in behavior. Unknown plugin or extractor names are rejected. The `@story` plugin is
 part of the built-in pipeline and has no separate `--plugins` name.
 
 ## Caching
@@ -180,6 +217,8 @@ selection codes:
   URL/origin
 - `DOCAF_CONFIG_CUSTOMIZATION` — `--logo`, `--title`, or a `--nav-link` value is invalid (links
   must be `label=url`)
+- `DOCAF_CONFIG_TUTORIALS` — a `--tutorials` path is missing, outside the project root, has an
+  unsupported extension, is malformed JSON, or defines a duplicate tutorial name
 - `DOCAF_NO_SOURCES` / `DOCAF_SOURCE_MISSING` — no source files matched, or a selected file is
   missing
 - `DOCAF_NO_TARGETS` — no target was selected for the build
@@ -200,13 +239,13 @@ Extraction and publication codes:
 - `DOCAF_COMPONENT_EXTRACTOR_MISSING` — no registered extractor supports the component
 - `DOCAF_LOAD_MISSING` / `DOCAF_LOAD_TRAVERSAL` — a `@load` file is unreadable or escapes the
   allowed documentation root
-- `DOCAF_STORYBOOK_PATH` / `DOCAF_STORYBOOK_TRAVERSAL` — a `@storybook` path is missing,
+- `DOCAF_STORYBOOK_PATH` / `DOCAF_STORYBOOK_TRAVERSAL` — a `@story` path is missing,
   absolute, or escapes the documented source root
 - `DOCAF_STORYBOOK_MISSING` — the referenced story file does not exist
-- `DOCAF_STORYBOOK_URL` — an explicit `@storybook-iframe` value is not an `https` URL
-- `DOCAF_STORYBOOK_ORIGIN` — a `@storybook-iframe` origin is not allowed by
+- `DOCAF_STORYBOOK_URL` — an explicit `@story-iframe` value is not an `https` URL
+- `DOCAF_STORYBOOK_ORIGIN` — a `@story-iframe` origin is not allowed by
   `--storybook-allow` or `--storybook-url`
-- `DOCAF_STORYBOOK_COMPONENT_MISSING` (warning) — `@storybook` was used on a class without an
+- `DOCAF_STORYBOOK_COMPONENT_MISSING` (warning) — `@story` was used on a class without an
   extracted `@component`
 
 ## Programmatic use

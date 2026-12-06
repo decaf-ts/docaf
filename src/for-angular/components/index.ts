@@ -14,6 +14,7 @@ export * from "./docs-navigation/docs-navigation.component";
 export * from "./docs-breadcrumbs/docs-breadcrumbs.component";
 export * from "./docs-toc/docs-toc.component";
 export * from "./docs-code/docs-code.component";
+export * from "./docs-mermaid/docs-mermaid.directive";
 export * from "./docs-examples/docs-examples.component";
 export * from "./docs-members/docs-members.component";
 export * from "./docs-parameters/docs-parameters.component";

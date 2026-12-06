@@ -10,6 +10,7 @@ import type {
 } from "../snapshot/records";
 import { DocsBuildError } from "../generator/diagnostics";
 import { resolveDocafPackageRoot } from "../package-root";
+import { chooseSlogan } from "./slogans";
 import {
   DocsSnapshotValidationError,
   validateDocsSnapshot,
@@ -143,6 +144,8 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     title?: string;
     navLinks: Array<{ label: string; url: string }>;
     trackingCode?: string;
+    slogan?: string;
+    css: string[];
   };
 
   constructor(options: AngularDocsBuildTargetOptions = {}) {
@@ -388,6 +391,8 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     title?: string;
     navLinks: Array<{ label: string; url: string }>;
     trackingCode?: string;
+    slogan?: string;
+    css: string[];
   }> {
     const config = context.config.customization ?? {};
     const publicDir = path.join(appDir, "public");
@@ -415,11 +420,45 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       await fs.rm(target, { recursive: true, force: true });
       await fs.cp(candidate, target, { recursive: true });
     }
+    const css: string[] = [];
+    for (const [index, entry] of (config.css ?? []).entries()) {
+      if (/^https?:\/\//i.test(entry)) {
+        if (!/^https:\/\//i.test(entry)) {
+          throw new DocsBuildError([
+            {
+              severity: "error",
+              code: "DOCAF_CONFIG_CUSTOMIZATION",
+              message: `--css URL "${entry}" must use https.`,
+            },
+          ]);
+        }
+        css.push(entry);
+        continue;
+      }
+      const candidate = path.isAbsolute(entry)
+        ? entry
+        : path.resolve(context.projectRoot, entry);
+      if (!existsSync(candidate) || !(await fs.stat(candidate)).isFile()) {
+        throw new DocsBuildError([
+          {
+            severity: "error",
+            code: "DOCAF_CONFIG_CUSTOMIZATION",
+            message: `--css file "${entry}" does not exist.`,
+          },
+        ]);
+      }
+      const base = path.basename(candidate);
+      const fileName = css.includes(base) ? `docs-theme-${index}-${base}` : base;
+      await fs.copyFile(candidate, path.join(publicDir, fileName));
+      css.push(fileName);
+    }
     return {
       logo,
       title: config.title,
       navLinks: config.navLinks ?? [],
       trackingCode: config.trackingCode,
+      slogan: chooseSlogan(context.projectRoot),
+      css,
     };
   }
 
@@ -450,7 +489,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     const snapshot = await this.readSnapshot(context);
     const projectName =
       snapshot.project.name || context.config.project?.name || "Documentation";
-    const customization = this.customization ?? { navLinks: [] };
+    const customization = this.customization ?? { navLinks: [], css: [] };
     const siteTitle = customization.title || projectName;
     const baseHref = context.config.output?.baseHref ?? "./";
     const sourceRoot = path.join(this.packageRoot, "src");
@@ -674,6 +713,7 @@ export const routes: Routes = [
         logo: customization.logo ?? null,
         title: siteTitle,
         navLinks: customization.navLinks,
+        ...(customization.slogan ? { slogan: customization.slogan } : {}),
         ...(storybookOrigins.length ? { storybookOrigins } : {}),
       }).replace(/</g, "\\u003c")};
     </script>
@@ -1097,6 +1137,13 @@ export const routes: Routes = [
       ].join("\n    ");
       html = html.replace(/\s*<\/body>/i, `\n    ${bootstrap}\n  </body>`);
     }
+    const styles = this.customization?.css ?? [];
+    if (styles.length) {
+      const links = styles
+        .map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`)
+        .join("\n    ");
+      html = html.replace(/\s*<\/head>/i, `\n    ${links}\n  </head>`);
+    }
     await this.write(indexPath, html);
   }
 
@@ -1238,8 +1285,8 @@ body {
 body {
   margin: 0;
   line-height: 1.55;
-  color: #16202b;
-  background: #ffffff;
+  color: var(--docs-text, #16202b);
+  background: var(--docs-bg, #ffffff);
 }
 
 a {
@@ -1472,7 +1519,7 @@ docs-page-host,
 }
 
 .docs-preview-stage {
-  background: #ffffff;
+  background: var(--docs-preview-stage-bg);
   border: 1px dashed var(--docs-border);
   border-radius: 6px;
   padding: 1rem;
@@ -1482,7 +1529,7 @@ docs-page-host,
   border: 1px solid var(--docs-border);
   border-radius: 6px;
   padding: 0.75rem;
-  background: #ffffff;
+  background: var(--docs-bg);
 }
 
 .docs-synthetic-title {
@@ -1553,8 +1600,22 @@ docs-page-host,
   --docs-danger: #b42318;
   --docs-code-bg: #0f1722;
   --docs-code-toolbar: #172131;
+  --docs-code-toolbar-text: #b9c6d6;
   --docs-code-text: #dbe6f3;
   --docs-code-border: #26344a;
+  --docs-code-control-border: #33465e;
+  --docs-code-control-text: #d7e4f5;
+  --docs-code-control-border-hover: #6f8fb5;
+  --docs-code-gutter-text: #5d6f86;
+  --docs-code-gutter-border: #26344a;
+  --docs-code-gutter-bg: #0c131d;
+  --docs-code-keyword: #7db1ff;
+  --docs-code-string: #9ee6a8;
+  --docs-code-number: #f2c07b;
+  --docs-code-comment: #7c8ea4;
+  --docs-code-type: #e6b7ff;
+  --docs-code-function: #ffd479;
+  --docs-preview-stage-bg: #ffffff;
   --docs-radius-sm: 4px;
   --docs-radius: 6px;
   --docs-radius-lg: 10px;
@@ -1762,6 +1823,38 @@ samp {
 .docs-heading {
   color: var(--docs-text-strong);
   scroll-margin-top: calc(var(--docs-header-height) + 0.75rem);
+}
+
+.docs-mermaid {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  overflow-x: auto;
+  text-align: center;
+  background: var(--docs-bg);
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+}
+
+.docs-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+pre.docs-mermaid {
+  margin: 1.25rem 0;
+}
+
+pre.docs-mermaid code {
+  white-space: pre;
+}
+
+pre.docs-mermaid[data-mermaid-state="error"] {
+  border-color: var(--docs-danger);
+}
+
+.docs-mermaid-error-message {
+  color: var(--docs-danger);
+  font-size: var(--docs-text-sm);
 }
 
 .docs-search-input,

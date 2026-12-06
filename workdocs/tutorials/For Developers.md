@@ -88,9 +88,9 @@ sequenceDiagram
     participant Site as Angular target (staging)
     participant App as Browser runtime
 
-    CLI->>Pipe: settings from CLI args; extract + publish
+    CLI->>Pipe: settings from CLI args, extract and publish
     activate Pipe
-    Pipe-->>CLI: decaf-native models (@table + @uimodel)
+    Pipe-->>CLI: decaf-native models (@table and @uimodel)
     deactivate Pipe
     CLI->>Snap: write target-independent snapshot (once)
     activate Snap
