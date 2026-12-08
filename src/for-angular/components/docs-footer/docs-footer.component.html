@@ -1,7 +1,9 @@
 <footer class="docs-site-footer">
   <div class="docs-site-footer-inner">
     @for (block of blocks; track $index) {
-      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      <ng-container *docsSlot="leafSlot(block)">
+        <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      </ng-container>
     }
     @if (slogan) {
       <p class="docs-site-slogan" data-docs-slogan>{{ slogan }}</p>

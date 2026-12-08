@@ -7,6 +7,7 @@ import { asMembers } from "../docs-shared";
 import { asParameters } from "../docs-shared";
 import { asReturns } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders one callable signature with its parameters and returns.
@@ -23,6 +24,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-signature",
   standalone: true,
   imports: [
+    DocsSlot,
     DocsChildrenComponent, 
     DocsParametersComponent, 
     DocsReturnsComponent

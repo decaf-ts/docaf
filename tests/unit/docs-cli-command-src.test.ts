@@ -40,6 +40,8 @@ const SOURCE_OPTIONS = [
   "--snapshot-dir",
   "--snapshot-file",
   "--plugins",
+  "--plugin",
+  "--plugin-config",
   "--extractors",
   "--theme",
   "--layout",
@@ -121,7 +123,7 @@ afterEach(() => {
 afterAll(() => cleanupTempDirs());
 
 describe("docs command shape", () => {
-  it("registers build, snapshot and init subcommands", () => {
+  it("registers build, snapshot, init and plugin subcommands", () => {
     const docs = createDocsCommand();
 
     expect(docs.name()).toBe("docs");
@@ -130,7 +132,24 @@ describe("docs command shape", () => {
       "build",
       "snapshot",
       "init",
+      "plugin",
     ]);
+  });
+
+  it("collects repeated --plugin entries into an ordered allowlist", () => {
+    const build = createBuildCommand();
+    const plugin = build.options.find((option) => option.long === "--plugin") as
+      | { parseArg: (value: string, previous: string[]) => string[] }
+      | undefined;
+    const pluginConfig = build.options.find(
+      (option) => option.long === "--plugin-config"
+    );
+
+    expect(plugin).toBeDefined();
+    expect(pluginConfig).toBeDefined();
+    const first = plugin?.parseArg("./plugins/a", []) ?? [];
+    const second = plugin?.parseArg("@scope/b", first) ?? [];
+    expect(second).toEqual(["./plugins/a", "@scope/b"]);
   });
 
   it("exposes the documented arguments-only options", () => {
@@ -168,9 +187,22 @@ describe("docs snapshot command", () => {
     const root = docsProject("docaf-command-snapshot-");
 
     const { logged, errors } = await runIn(root, () =>
-      createDocsCommand().parseAsync(["node", "docs", "snapshot"], {
-        from: "node",
-      })
+      createDocsCommand().parseAsync(
+        [
+          "node",
+          "docs",
+          "snapshot",
+          // D6 default generator plugins are ESM packages Jest cannot import
+          // in-process; disable them so this test exercises the CLI/orchestrator
+          // path. Default-on loading is covered against the built CLI by
+          // tests/integration/docs-generator-plugins.test.ts.
+          "--plugin",
+          "!@decaf-ts/docaf-plugin-component",
+          "--plugin",
+          "!@decaf-ts/docaf-plugin-storybook",
+        ],
+        { from: "node" }
+      )
     );
 
     expect(process.exitCode).toBeUndefined();

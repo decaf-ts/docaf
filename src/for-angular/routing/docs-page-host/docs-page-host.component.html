@@ -1,5 +1,7 @@
 @if (layout) {
-  <ngx-decaf-model-renderer [model]="layout" />
+  <ng-container *docsSlot="siteSlotContext">
+    <ngx-decaf-model-renderer [model]="layout" />
+  </ng-container>
 } @else if (error) {
   <div class="docs-page-error" role="alert">
     <h1>Documentation unavailable</h1>

@@ -2,33 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { AngularDocsBuildTarget } from "../../src/build/AngularDocsBuildTarget";
 import type { DocsBuildContext } from "../../src/build/DocsBuildTarget";
-import { DocsCliOrchestrator } from "../../src/cli/orchestrator";
-import { resolveDocsConfig } from "../../src/cli/config";
-import type {
-  DocsCliOptions,
-  ResolvedDocsConfig,
-} from "../../src/cli/types";
 import { DocumentationCompiler } from "../../src/generator/compiler/DocumentationCompiler";
 import type { DocsSnapshotV1 } from "../../src/snapshot";
 import {
   REPO_ROOT,
   cleanupTempDirs,
   makeTempDir,
+  readJson,
+  runDocsCli,
 } from "../support/harness";
 
 const FIXTURES = path.resolve(__dirname, "../fixtures");
 const STORYBOOK_URL = "https://stories.example.test";
-
-const REPOSITORY_DOCS_ARGS = {
-  cwd: REPO_ROOT,
-  tsconfig: "./tsconfig.json",
-  include: ["src/**/*.ts"],
-  exclude: ["**/*.spec.ts", "**/*.test.ts", "**/*.d.ts"],
-  renderer: "angular",
-  output: "./docs",
-  baseHref: "./",
-  configuration: "production",
-} satisfies DocsCliOptions;
 
 function storybookProject(prefix: string): string {
   const root = makeTempDir(prefix);
@@ -62,21 +47,40 @@ afterAll(() => cleanupTempDirs());
 describe("@component self-hosted end-to-end", () => {
   it(
     "extracts component properties and previews from the repository sources",
-    async () => {
-      const config: ResolvedDocsConfig = resolveDocsConfig(
-        REPOSITORY_DOCS_ARGS
-      );
+    () => {
       const directory = makeTempDir("docaf-selfhosted-components-");
-      config.storage = {
-        snapshotDirectory: directory,
-        snapshotPath: path.join(directory, "snapshot.json"),
-        manifestPath: path.join(directory, "build-cache.json"),
-      };
+      const snapshotPath = path.join(directory, "snapshot.json");
+      const result = runDocsCli(
+        [
+          "snapshot",
+          "--tsconfig",
+          "./tsconfig.json",
+          "--include",
+          "src/**/*.ts",
+          "--exclude",
+          "**/*.spec.ts",
+          "**/*.test.ts",
+          "**/*.d.ts",
+          "--snapshot-dir",
+          directory,
+        ],
+        { cwd: REPO_ROOT }
+      );
+      if (result.status !== 0) {
+        throw new Error(
+          `docaf snapshot failed with status ${result.status}\n--- stdout ---\n${result.stdout}\n--- stderr ---\n${result.stderr}`
+        );
+      }
 
-      const summary = await new DocsCliOrchestrator(config).snapshot();
+      const snapshot = readJson<{
+        tables: {
+          componentProperties: unknown[];
+          componentPreviews: unknown[];
+        };
+      }>(snapshotPath);
 
-      expect(summary.counts.componentProperties).toBeGreaterThan(0);
-      expect(summary.counts.componentPreviews).toBeGreaterThan(0);
+      expect(snapshot.tables.componentProperties.length).toBeGreaterThan(0);
+      expect(snapshot.tables.componentPreviews.length).toBeGreaterThan(0);
     },
     240000
   );

@@ -6,6 +6,7 @@ import { DocsBuildError } from "../generator/diagnostics";
 import { resolveDocsConfig } from "./config";
 import { resolveDocsInputs } from "./inputs";
 import { DocsCliOrchestrator } from "./orchestrator";
+import { createPluginCommand } from "./plugin-command";
 import { parseRendererSelection } from "./targets";
 import type { DocsCliOptions, DocsOperationSummary } from "./types";
 
@@ -71,6 +72,11 @@ function printSummary(summary: DocsOperationSummary): void {
   log.info(
     `project ${summary.project.name}@${summary.project.version} — ${doclets} doclet(s), ${pages} page(s), fingerprint ${summary.fingerprint}`
   );
+  if (summary.plugins) {
+    log.info(
+      `plugins ${summary.plugins.count}: ${summary.plugins.ids.join(", ") || "none"} — catalog ${summary.plugins.catalogPath} (${summary.plugins.digest})`
+    );
+  }
   for (const target of summary.targets) {
     log.info(
       `built ${target.renderer}: ${target.output} (${target.files.length} file(s), ${target.durationMs}ms)`
@@ -78,6 +84,10 @@ function printSummary(summary: DocsOperationSummary): void {
     printWarnings(target.warnings);
   }
   log.info(`completed in ${summary.durationMs}ms`);
+}
+
+function collectPlugin(value: string, previous: string[] = []): string[] {
+  return [...previous, value];
 }
 
 function addSourceOptions(command: Command): Command {
@@ -99,6 +109,13 @@ function addSourceOptions(command: Command): Command {
     .option("--snapshot-dir <path>", "Snapshot directory", "./.decaf-docs")
     .option("--snapshot-file <name>", "Snapshot file name", "snapshot.json")
     .option("--plugins <names...>", "TDS-compatible plugin names (compatibility only)")
+    .option(
+      "--plugin <spec>",
+      "Explicit plugin allowlist entry: npm package spec or path (repeatable)",
+      collectPlugin,
+      []
+    )
+    .option("--plugin-config <json>", "JSON props/settings object passed to every plugin setup")
     .option("--extractors <names...>", "Component extractors", ["angular"])
     .option("--theme <name>", "TDS-compatible theme name (compatibility only)")
     .option("--layout <mappings...>", "TDS-compatible layout mappings (compatibility only)")
@@ -145,6 +162,8 @@ function toCliOptions(options: BuildCommandOptions): DocsCliOptions {
     snapshotDirectory: options.snapshotDir,
     snapshotFile: options.snapshotFile,
     plugins: options.plugins,
+    plugin: options.plugin,
+    pluginConfig: options.pluginConfig,
     extractors: options.extractors,
     theme: options.theme,
     layouts: options.layout,
@@ -276,5 +295,6 @@ export function createDocsCommand(): Command {
   docs.addCommand(createBuildCommand());
   docs.addCommand(createSnapshotCommand());
   docs.addCommand(createInitCommand());
+  docs.addCommand(createPluginCommand());
   return docs;
 }

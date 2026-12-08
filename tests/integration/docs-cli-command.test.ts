@@ -64,13 +64,13 @@ function configFilesIn(root: string): string[] {
 afterAll(() => cleanupTempDirs());
 
 describe("docs command wiring", () => {
-  it("exposes a docs command with build, snapshot and init from the built ESM module", () => {
+  it("exposes a docs command with build, snapshot, init and plugin from the built ESM module", () => {
     const shapes = inspectDocsCommand();
 
     for (const shape of [shapes.fromModule, shapes.direct]) {
       expect(shape.name).toBe("docs");
       expect(shape.description).toContain("documentation");
-      expect(shape.commands).toEqual(["build", "snapshot", "init"]);
+      expect(shape.commands).toEqual(["build", "snapshot", "init", "plugin"]);
     }
   });
 });

@@ -69,6 +69,17 @@
         "default": "./lib/cjs/cli-module.cjs"
       },
       "default": "./lib/esm/cli-module.js"
+    },
+    "./plugins": {
+      "import": {
+        "types": "./lib/types/plugins/index.d.mts",
+        "default": "./lib/esm/plugins/index.js"
+      },
+      "require": {
+        "types": "./lib/types/plugins/index.d.cts",
+        "default": "./lib/cjs/plugins/index.cjs"
+      },
+      "default": "./lib/esm/plugins/index.js"
     }
   },
   "main": "./lib/cjs/index.cjs",
@@ -90,6 +101,7 @@
     "flash-forward": "npx npm-check-updates -u && npm run do-install",
     "reset": "rm -rf * && git checkout . && git pull && npm run do-install",
     "build": "build-scripts --dev",
+    "build:lib": "build-scripts --dev --buildMode build",
     "build:prod": "build-scripts --prod",
     "test": "npm run test:all",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
@@ -98,7 +110,7 @@
     "test:parity": "node scripts/parity/check.mjs",
     "test:docker": "bash bin/docker-smoke.sh",
     "parity:baseline": "node scripts/parity/generate-baseline.mjs",
-    "test:e2e": "npm run build && node --experimental-strip-types tests/e2e/docs-angular-static-app.e2e.ts",
+    "test:e2e": "npm run build && node --experimental-strip-types tests/e2e/docs-angular-static-app.e2e.ts && node --experimental-strip-types tests/e2e/docs-plugin-bundling.e2e.ts && node --experimental-strip-types tests/e2e/docs-plugin-scaffold.e2e.ts",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",
@@ -127,7 +139,7 @@
     "url": "git+https://github.com/decaf-ts/docaf.git"
   },
   "engines": {
-    "node": ">=20.0.0",
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0",
     "npm": ">=10.0.0"
   },
   "files": [
@@ -135,7 +147,8 @@
     "dist",
     "bin/docaf.mjs",
     "publish.js",
-    "jsdoc"
+    "jsdoc",
+    "packages"
   ],
   "keywords": [
     "decaf",
@@ -173,13 +186,14 @@
     "@decaf-ts/db-decorators": "^1.0.0",
     "@decaf-ts/decoration": "^1.0.0",
     "@decaf-ts/decorator-validation": "^1.26.1",
-    "@decaf-ts/for-angular": "^1.0.0",
+    "@decaf-ts/for-angular": "^1.2.1",
     "@decaf-ts/for-http": "^1.0.0",
     "@decaf-ts/injectable-decorators": "^1.23.0",
+    "@decaf-ts/integrations": "^1.5.1",
     "@decaf-ts/logging": "^1.0.0",
     "@decaf-ts/styles": "^1.0.0",
     "@decaf-ts/transactional-decorators": "^1.0.0",
-    "@decaf-ts/ui-decorators": "^1.0.0",
+    "@decaf-ts/ui-decorators": "^1.4.0",
     "@ionic/angular": "^8.8.19",
     "@ngx-translate/core": "^17.0.0",
     "@ngx-translate/http-loader": "^17.0.0",

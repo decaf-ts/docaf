@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 import { DocsMermaidDirective } from "../docs-mermaid/docs-mermaid.directive";
 
 /**
@@ -20,6 +21,7 @@ import { DocsMermaidDirective } from "../docs-mermaid/docs-mermaid.directive";
   imports: [
     ComponentRendererComponent,
     DocsMermaidDirective,
+    DocsSlot,
   ],
   templateUrl: "./docs-site-layout.component.html",
   styleUrl: "./docs-site-layout.component.css",

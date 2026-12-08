@@ -8,9 +8,13 @@ import { DocsBuildError } from "../generator/diagnostics";
 import {
   DocsTableNames,
   stableHash,
+  stableStringify,
   validateDocsSnapshot,
   type DocsSnapshotV1,
 } from "../snapshot";
+import { buildDocsPluginHost } from "../plugins/host";
+import { writePluginsCatalog } from "../plugins/catalog";
+import type { DocsPluginHostResult } from "../plugins/types";
 import { resolveDocsInputs } from "./inputs";
 import { createBuildTarget, selectTargets, supportedRenderers } from "./targets";
 import type {
@@ -25,6 +29,7 @@ interface PreparedSnapshot {
   cacheHit: boolean;
   fingerprint: string;
   warnings: string[];
+  plugins?: DocsPluginHostResult;
 }
 
 function countsOf(snapshot: DocsSnapshotV1): Record<string, number> {
@@ -95,6 +100,7 @@ async function publishStaging(
  * snapshot before and after the target builds). Reuses the cached snapshot when the inputs
  * fingerprint matches the build-cache manifest.
  * @class DocsCliOrchestrator
+ * @memberOf module:docaf.cli
  * @param {ResolvedDocsConfig} config - The resolved docs configuration driving every step.
  */
 export class DocsCliOrchestrator {
@@ -156,7 +162,7 @@ export class DocsCliOrchestrator {
     );
     const summaries: DocsTargetSummary[] = [];
     for (const target of targets) {
-      summaries.push(await this.runTarget(target));
+      summaries.push(await this.runTarget(target, prepared.plugins));
     }
     const snapshotAfter = stableHash(
       await fs.readFile(this.config.storage.snapshotPath, "utf8")
@@ -177,13 +183,29 @@ export class DocsCliOrchestrator {
 
   private async prepareSnapshot(): Promise<PreparedSnapshot> {
     const inputs = resolveDocsInputs(this.config);
-    const cached = await readCachedSnapshot(this.config, inputs.fingerprint);
+    const plugins = await this.preparePlugins();
+    const fingerprint = plugins
+      ? stableHash(
+          stableStringify({
+            inputs: inputs.fingerprint,
+            plugins: plugins.catalog.digest,
+          })
+        )
+      : inputs.fingerprint;
+    if (plugins) {
+      await writePluginsCatalog(
+        this.config.storage.pluginsPath ?? plugins.catalogPath,
+        plugins.catalog
+      );
+    }
+    const cached = await readCachedSnapshot(this.config, fingerprint);
     if (cached) {
       return {
         snapshot: cached,
         cacheHit: true,
-        fingerprint: inputs.fingerprint,
+        fingerprint,
         warnings: [],
+        plugins,
       };
     }
 
@@ -193,6 +215,7 @@ export class DocsCliOrchestrator {
       rootNames: inputs.files.map((file) => file.absolute),
       compilerOptions: inputs.compilerOptions,
       database,
+      generatorPlugins: plugins?.generators ?? [],
       storybookUrl: this.config.storybook?.url,
       storybookOrigins: this.config.storybook?.origins ?? [],
       publisher: {
@@ -200,8 +223,8 @@ export class DocsCliOrchestrator {
         tutorials: this.config.tutorials,
       },
       snapshot: {
-        id: `docs-${inputs.fingerprint}`,
-        sourceRevision: inputs.fingerprint,
+        id: `docs-${fingerprint}`,
+        sourceRevision: fingerprint,
       },
     });
     const result = await compiler.build(database);
@@ -209,7 +232,7 @@ export class DocsCliOrchestrator {
 
     await writeJsonAtomic(this.config.storage.snapshotPath, snapshot);
     await writeJsonAtomic(this.config.storage.manifestPath, {
-      fingerprint: inputs.fingerprint,
+      fingerprint,
       schemaVersion: snapshot.schemaVersion,
       generatedAt: new Date().toISOString(),
       project: snapshot.project,
@@ -220,15 +243,62 @@ export class DocsCliOrchestrator {
     return {
       snapshot,
       cacheHit: false,
-      fingerprint: inputs.fingerprint,
+      fingerprint,
       warnings: result.extraction.diagnostics.warnings.map(
         (diagnostic) => `${diagnostic.code}: ${diagnostic.message}`
       ),
+      plugins,
     };
   }
 
+  /**
+   * Resolves the configured plugin allowlist into a build-time plugin host.
+   *
+   * Returns `undefined` when no plugins are configured. Otherwise resolves the allowlisted plugin
+   * packages and builds their deterministic catalog (honoring the configured catalog path, the
+   * storage plugin path, or a default under the snapshot directory) so the catalog can feed both
+   * the snapshot fingerprint and each target's {@link DocsBuildContext.plugins}.
+   * @returns {Promise<DocsPluginHostResult | undefined>} The resolved plugin host, or `undefined`
+   * when the allowlist is empty.
+   */
+  private async preparePlugins(): Promise<DocsPluginHostResult | undefined> {
+    const configured = this.config.plugins;
+    if (!configured?.allowlist.length) return undefined;
+    const catalogPath =
+      configured.catalogPath ??
+      this.config.storage.pluginsPath ??
+      path.join(this.config.storage.snapshotDirectory, "plugins.json");
+    return buildDocsPluginHost({
+      root: this.config.root,
+      allowlist: configured.allowlist,
+      settings: configured.settings,
+      snapshotDirectory: this.config.storage.snapshotDirectory,
+      catalogPath,
+      docafPackageRoot: this.config.packageRoot,
+    });
+  }
+
+  /**
+   * Runs one resolved target through its validate/prepare/build lifecycle in staging.
+   *
+   * Creates the target from the resolved config, builds a {@link DocsBuildContext} rooted at the
+   * project with a per-target staging output directory, and runs validate, prepare, and build
+   * before atomically publishing staging to the target's output. The prepared plugin host from
+   * {@link DocsCliOrchestrator.preparePlugins}, passed here from the prepared snapshot, is
+   * attached to the context as {@link DocsBuildContext.plugins} - that is how each build target
+   * receives the allowlisted plugin packages and deterministic catalog. A failed target removes
+   * its staging directory and rethrows, leaving any previously published output untouched.
+   * @param {ResolvedDocsTarget} target - The resolved renderer target to build.
+   * @param {DocsPluginHostResult} [plugins] - The prepared plugin host; omitted when no plugins
+   * are configured.
+   * @returns {Promise<DocsTargetSummary>} Summary of the published target (renderer, output
+   * directory, files, duration, and warnings).
+   * @throws {DocsBuildError} When validation, preparation, or the build fails, or when staging
+   * cannot be published.
+   */
   private async runTarget(
-    target: ResolvedDocsTarget
+    target: ResolvedDocsTarget,
+    plugins?: DocsPluginHostResult
   ): Promise<DocsTargetSummary> {
     const buildTarget = createBuildTarget(target, {
       packageRoot: this.config.packageRoot,
@@ -257,6 +327,7 @@ export class DocsCliOrchestrator {
       components: [],
       previews: [],
       layouts: [],
+      ...(plugins ? { plugins } : {}),
     };
 
     try {
@@ -292,6 +363,18 @@ export class DocsCliOrchestrator {
       counts: countsOf(prepared.snapshot),
       targets,
       warnings: prepared.warnings,
+      ...(prepared.plugins
+        ? {
+            plugins: {
+              count: prepared.plugins.plugins.length,
+              ids: prepared.plugins.plugins
+                .map((plugin) => plugin.manifest.id)
+                .sort(),
+              digest: prepared.plugins.catalog.digest,
+              catalogPath: prepared.plugins.catalogPath,
+            },
+          }
+        : {}),
       durationMs: Date.now() - started,
       snapshot: prepared.snapshot,
     };

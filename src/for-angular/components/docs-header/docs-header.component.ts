@@ -3,6 +3,7 @@ import { RouterLink } from "@angular/router";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 interface DocsHeaderNavLink {
   label: string;
@@ -32,6 +33,7 @@ interface DocsBrandConfig {
   selector: "docs-header",
   standalone: true,
   imports: [
+    DocsSlot,
     RouterLink,
     ComponentRendererComponent
   ],

@@ -1,6 +1,7 @@
 import { Component } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the child blocks of a docs field through the shared component renderer.
@@ -17,6 +18,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-children",
   standalone: true,
   imports: [
+    DocsSlot,
     ComponentRendererComponent
   ],
   templateUrl: "./docs-children.component.html",

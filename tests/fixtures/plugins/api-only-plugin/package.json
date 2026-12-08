@@ -1,0 +1,18 @@
+{
+  "name": "@docaf-fixtures/api-only-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "api-only-fixture",
+      "capabilities": ["panels", "theme", "i18n", "docs"],
+      "entry": "./index.mjs"
+    }
+  }
+}

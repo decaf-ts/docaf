@@ -17,10 +17,14 @@ setting is a CLI argument; the CLI never reads or discovers a configuration file
 decaf docs init [options]
 decaf docs snapshot [options]
 decaf docs build [options]
+decaf docs plugin create <id> [options]
+decaf docs plugin list [options]
 
 docaf init [options]       # direct binary, same options
 docaf snapshot [options]
 docaf build [options]
+docaf plugin create <id> [options]
+docaf plugin list [options]
 ```
 
 | Command | Behavior |
@@ -28,6 +32,8 @@ docaf build [options]
 | `init` | Validates the source selection, resolves paths, and creates the snapshot directory. Never writes a config file. |
 | `snapshot` | Extracts sources, publishes the documentation, and writes the snapshot and build cache. No renderer runs. |
 | `build` | Prepares or reuses a snapshot, then builds each selected renderer target into an isolated staging directory and publishes it atomically. |
+| `plugin create <id>` | Scaffolds an installable docaf plugin package (manifest, peers, panel/page/theme/locale/generator examples). `--allowlist` adds it to `docaf.plugins`; it never installs or builds. |
+| `plugin list` | Prints the effective allowlist (default bundled plugins plus project `docaf.plugins` and `--plugin` entries) with resolved ids/versions. Resolves only listed entries; never scans `node_modules` or enables anything. |
 
 All three commands accept the source, customization, and target options below.
 
@@ -42,6 +48,8 @@ All three commands accept the source, customization, and target options below.
 | `--snapshot-dir <path>` | `./.decaf-docs` | Snapshot and build-cache directory |
 | `--snapshot-file <name>` | `snapshot.json` | Snapshot file name |
 | `--plugins <names...>` | built-in set | TDS-compatible plugin names (compatibility only) |
+| `--plugin <spec>` | none | Explicit plugin allowlist entry: npm package spec or path (repeatable). Extends the project `docaf.plugins` list; prefix `!` disables a default plugin. docaf never scans `node_modules` |
+| `--plugin-config <json>` | none | JSON props/settings object passed to every plugin `setup` |
 | `--extractors <names...>` | `angular` | Component extractors (only `angular` is implemented) |
 | `--theme <name>` | built-in stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
@@ -64,6 +72,37 @@ All three commands accept the source, customization, and target options below.
 `--renderer` and `--targets` are mutually exclusive. `--plugins`, `--theme`, and `--layout`
 are accepted with a compatibility warning; the built-in BetterDocs plugin set and the
 built-in stylesheet always run. Unknown plugin or extractor names are rejected.
+
+`--plugin` is the explicit allowlist for docaf plugins: an npm package spec or path, repeatable,
+extending the `docaf.plugins` array in the project `package.json`. docaf loads only allowlisted
+packages and never scans `node_modules` or auto-discovers plugins. Each plugin declares
+`decaf.plugin` in its `package.json`, and docaf writes a deterministic `plugins.json` catalog
+(plugin id/version, entry SHA-256, contributions, and asset refs) into the snapshot directory.
+`--plugin-config` passes a JSON props/settings object to every plugin `setup`. A missing or
+invalid manifest, or a missing entry, fails the build with a `DOCAF_PLUGIN_*` diagnostic; an
+installed but unlisted package is ignored.
+
+**Default bundled plugins.** docaf's default allowlist enables `@decaf-ts/docaf-plugin-component`
+(`docaf-component`) and `@decaf-ts/docaf-plugin-storybook` (`docaf-storybook`), the ordinary
+`decaf.plugin` packages that implement the `@component` and `@story` extraction steps as E3
+`generator` contributions. They are default-on so upgrades keep the behaviour and are
+individually disableable with a negated allowlist entry (`"!@decaf-ts/docaf-plugin-storybook"` in
+`docaf.plugins`, or `--plugin '!@decaf-ts/docaf-plugin-storybook'`). Disabling one removes only
+its contribution; disabling both leaves the pre-plugin extraction and, with no other plugins
+allowlisted, writes no catalog.
+
+**Authoring plugins.** `docaf plugin create <id>` scaffolds an installable package with a
+`decaf.plugin` manifest (`apiVersion` 2, id, capabilities, entry) and peer dependencies
+(`@angular/core` matching docaf's major/minor, `@decaf-ts/ui-decorators`, and
+`@decaf-ts/integrations`) aligned to the running host. The package contributes an example
+panel, page, theme, locale namespace, and `@generator` contribution. The workflow is
+create → install (`npm install ./plugins/<id>`) → allowlist (`docaf.plugins` or `--plugin`) →
+build; removing the allowlist entry disables the plugin. `docaf plugin list` prints the
+effective allowlist (default bundled plugins plus project and `--plugin` entries) with resolved
+versions and never enables anything. A plugin whose declared
+Angular or plugin-API peer range excludes the host version fails with
+`DOCAF_PLUGIN_PEER_MISMATCH` naming the plugin, peer, declared range, and installed version.
+See [PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md) for the full guide.
 
 **Path trust.** This is a single-user local developer tool. `--output`, `--tsconfig`,
 `--snapshot-dir`, and `--snapshot-file` are resolved with the operator's privileges and are
@@ -110,6 +149,12 @@ Configuration and selection:
 | `DOCAF_CLI_SELECTION_CONFLICT` | `--renderer` and `--targets` used together |
 | `DOCAF_SNAPSHOT_MUTATED` | A renderer modified the published snapshot |
 | `DOCAF_PACKAGE_ROOT` | The docaf package root could not be located; install it or set `DOCAF_PACKAGE_ROOT` |
+| `DOCAF_PLUGIN_PEER_MISMATCH` | A plugin's `@angular/core` or `@decaf-ts/ui-decorators` peer range excludes the docaf host version |
+| `DOCAF_PLUGIN_MANIFEST_INVALID` | Missing/invalid `decaf.plugin` manifest or unsupported `apiVersion` |
+| `DOCAF_PLUGIN_ENTRY_MISSING` / `DOCAF_PLUGIN_ENTRY_INVALID` | The plugin entry is missing or escapes its package |
+| `DOCAF_PLUGIN_PACKAGE_NOT_FOUND` / `DOCAF_PLUGIN_SPEC_INVALID` | An allowlist entry is not installed or is not a valid package name/path |
+| `DOCAF_PLUGIN_GENERATOR_HANDLER_MISSING` | A `generator` contribution names a `handler` that is not an exported constructable class in the plugin entry |
+| `DOCAF_PLUGIN_SCAFFOLD_*` | `docaf plugin create` rejected the id/capabilities or the target directory is not empty |
 
 Extraction and publication:
 

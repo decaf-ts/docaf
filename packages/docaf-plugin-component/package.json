@@ -1,0 +1,23 @@
+{
+  "name": "@decaf-ts/docaf-plugin-component",
+  "version": "0.1.0",
+  "description": "Optional docaf generator plugin that extracts BetterDocs @component records.",
+  "type": "module",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "docaf-component",
+      "capabilities": ["generator", "docs"],
+      "entry": "./index.ts"
+    }
+  },
+  "peerDependencies": {
+    "@decaf-ts/docaf": ">=0.0.0",
+    "@decaf-ts/integrations": "^1.5.0",
+    "@decaf-ts/ui-decorators": "^1.4.0"
+  }
+}

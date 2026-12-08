@@ -14,4 +14,5 @@ export * from "./tutorials";
 export * from "./inputs";
 export * from "./targets";
 export * from "./orchestrator";
+export * from "./plugin-command";
 export * from "./command";

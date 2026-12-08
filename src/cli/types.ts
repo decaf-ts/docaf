@@ -256,6 +256,15 @@ export interface ResolvedDocsTarget {
  * @interface ResolvedDocsConfig
  * @memberOf module:docaf.cli
  */
+export interface ResolvedDocsPluginConfig {
+  /** Explicit plugin allowlist entries (npm package specs or paths). */
+  allowlist: string[];
+  /** Optional plugin props/settings passed to every plugin setup. */
+  settings?: Record<string, unknown>;
+  /** Absolute path of the deterministic plugin catalog file. */
+  catalogPath: string;
+}
+
 export interface ResolvedDocsConfig {
   /** Absolute root directory all configuration paths resolve against. */
   root: string;
@@ -322,7 +331,12 @@ export interface ResolvedDocsConfig {
     snapshotPath: string;
     /** Absolute path of the build-cache manifest used for reuse decisions. */
     manifestPath: string;
+    /** Absolute path of the deterministic plugin catalog (plugins.json). */
+    pluginsPath?: string;
   };
+
+  /** Explicit plugin allowlist and settings resolved for this run. */
+  plugins?: ResolvedDocsPluginConfig;
 
   /** The single resolved renderer target built by this run. */
   targets: ResolvedDocsTarget[];
@@ -412,6 +426,17 @@ export interface DocsCliOptions {
    * Unknown names are rejected; known names only produce a compatibility warning.
    */
   plugins?: string | string[];
+
+  /**
+   * Explicit plugin allowlist entries (npm package specs or paths).
+   *
+   * Repeatable on the command line. CLI entries extend the project-level
+   * `docaf.plugins` list; installed but unlisted packages are ignored.
+   */
+  plugin?: string | string[];
+
+  /** Optional JSON props/settings object passed to every plugin setup. */
+  pluginConfig?: string | Record<string, unknown>;
 
   /**
    * Component extractor names to run.
@@ -569,6 +594,18 @@ export interface DocsOperationSummary {
 
   /** Warnings collected while resolving the configuration and building targets. */
   warnings: string[];
+
+  /** Plugin catalog summary when an explicit allowlist was resolved. */
+  plugins?: {
+    /** Number of allowlisted plugins loaded. */
+    count: number;
+    /** Sorted plugin ids. */
+    ids: string[];
+    /** Deterministic catalog digest included in the build fingerprint. */
+    digest: string;
+    /** Absolute path of the written plugins.json catalog. */
+    catalogPath: string;
+  };
 
   /** Total wall-clock duration of the operation in milliseconds. */
   durationMs: number;

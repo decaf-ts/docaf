@@ -7,6 +7,7 @@ import { DocsSourceComponent } from "../docs-source/docs-source.component";
 import { asSections } from "../docs-shared";
 import { renderMarkdown } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 import type { DocsSectionEntry, DocsSourceViewEntry } from "../../../ui/views/DocsViews";
 
 /**
@@ -26,6 +27,7 @@ import type { DocsSectionEntry, DocsSourceViewEntry } from "../../../ui/views/Do
   selector: "docs-sections",
   standalone: true,
   imports: [
+    DocsSlot,
     DocsChildrenComponent, 
     DocsSignatureComponent, 
     DocsMembersComponent, 

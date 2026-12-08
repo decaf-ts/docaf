@@ -151,6 +151,11 @@ describe("docaf self-hosted source snapshot", () => {
         snapshotPath,
         manifestPath,
       } satisfies ResolvedDocsConfig["storage"];
+      // This snapshot targets the repository doclets, not plugin loading. The
+      // default generator plugins are ESM packages that Jest's CJS transform
+      // cannot import in-process; their loading is verified against the built
+      // CLI by tests/integration/docs-generator-plugins.test.ts.
+      delete (config as { plugins?: unknown }).plugins;
 
       const summary = await new DocsCliOrchestrator(config).snapshot();
 

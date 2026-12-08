@@ -2,6 +2,12 @@ import { Directive, Input } from "@angular/core";
 import type { DocsSectionEntry } from "../../ui/views/DocsViews";
 import { DocsElements } from "../../ui/rendering/DocsSemanticTags";
 import {
+  docsPageSlotForKind,
+  docsPageSlotForLayout,
+  type DocsSlotKey,
+} from "../plugins/slots";
+import type { DocsSlotContext } from "../plugins/context";
+import {
   asFields,
   childByName,
   childByTag,
@@ -64,6 +70,13 @@ export abstract class DocsBlockBase {
    * @description Optional list of rows (members, entries, ...); preferred by `listValue` over `value`.
    */
   @Input() items?: unknown;
+  /**
+   * @description Kind of the current page layout (class, component, tutorial, ...),
+   * used to build the `props.context` and resolve `docs.page.*` slots. Bound
+   * from the model's `kind` field under a distinct property name so concrete
+   * components may keep their own `kind` accessors.
+   */
+  @Input("kind") layoutKind?: string;
 
   /**
    * @description Display helper exposed to templates: renders any value as human-readable text.
@@ -173,5 +186,102 @@ export abstract class DocsBlockBase {
     const props = (field?.props ?? {}) as Record<string, unknown>;
     const candidate = props["language"];
     return typeof candidate === "string" ? candidate : undefined;
+  }
+
+  /**
+   * @description Resolves the page kind carried by the layout or its scalar block.
+   * @summary Prefers the `kind` input set from the layout model, then the scalar
+   * "kind" child field used by the generic page. Returns undefined when neither
+   * is present.
+   * @returns {string | undefined} the normalized (lower-case) page kind.
+   */
+  get resolvedPageKind(): string | undefined {
+    const kind = (this.layoutKind ?? this.childText("kind")).trim().toLowerCase();
+    return kind.length ? kind : undefined;
+  }
+
+  /**
+   * @description Builds the context passed to the panels of a named region slot.
+   * @summary Includes the documented `props.context` fields (`route`,
+   * `pageUid`, `pageKind`, `slot`) plus the block the built-in default panel
+   * must render, so a slot outlet can render the existing component unchanged.
+   * @param {string} slot - the `docs-plugin-v1` slot key.
+   * @param {DocsFieldDefinition} [block] - the field definition to render.
+   * @returns {DocsSlotContext} the slot context.
+   */
+  docSlot(slot: string, block?: DocsFieldDefinition): DocsSlotContext {
+    return {
+      slot,
+      pageKind: this.resolvedPageKind,
+      ...(block ? { block } : {}),
+    };
+  }
+
+  /**
+   * @description Builds a leaf-slot context from a block's own semantic tag.
+   * @summary Leaf slots reuse the existing semantic tag as the slot key (e.g.
+   * `docs.code`), so each rendered child block becomes its own named slot.
+   * @param {DocsFieldDefinition} block - the child block to render.
+   * @returns {DocsSlotContext} the leaf-slot context.
+   */
+  leafSlot(block: DocsFieldDefinition): DocsSlotContext {
+    return this.docSlot(block.tag, block);
+  }
+
+  /**
+   * @description Builds a page-kind slot context from the layout's semantic tag.
+   * @summary Maps `docs.layout.class`/`component`/`tutorial`/`source`/`home`
+   * (and the generic `docs.layout.page`) to the plan's `docs.page.*` slots.
+   * @param {string} layoutTag - the page layout's semantic tag.
+   * @returns {DocsSlotContext} the page-kind slot context.
+   */
+  pageSlot(layoutTag: string): DocsSlotContext {
+    return this.docSlot(docsPageSlotForLayout(layoutTag));
+  }
+
+  /**
+   * @description Builds a page-kind slot context from a page kind string.
+   * @param {string} kind - the page kind.
+   * @returns {DocsSlotContext} the page-kind slot context.
+   */
+  pageKindSlot(kind: string): DocsSlotContext {
+    return this.docSlot(docsPageSlotForKind(kind));
+  }
+
+  /**
+   * @description Reads the page kind carried by a page-layout block.
+   * @summary The generic content block carries the page kind as a scalar
+   * "kind" child field; this resolves it for {@link pageKindSlotForBlock}.
+   * @param {DocsFieldDefinition} [block] - the page-layout block.
+   * @returns {string | undefined} the lower-case page kind, when present.
+   */
+  pageKindOf(block: DocsFieldDefinition | undefined): string | undefined {
+    if (!block) return undefined;
+    const field = asFields(block.children).find(
+      (entry) => entry.name === "kind" || entry.props?.["name"] === "kind"
+    );
+    const value = field ? fieldValue(field) : undefined;
+    const text = display(value).trim().toLowerCase();
+    return text.length ? text : undefined;
+  }
+
+  /**
+   * @description Builds the page-kind slot context for a page-layout block.
+   * @param {DocsFieldDefinition} [block] - the page-layout block.
+   * @returns {DocsSlotContext} the page-kind slot context.
+   */
+  pageKindSlotForBlock(block: DocsFieldDefinition | undefined): DocsSlotContext {
+    return this.pageKindSlot(this.pageKindOf(block) ?? "");
+  }
+
+  /**
+   * @description Builds a slot context for an explicit slot key.
+   * @summary Convenience used by templates that need a slot context without a
+   * block, such as a page-kind slot wrapping a direct page component.
+   * @param {DocsSlotKey | string} slot - the slot key.
+   * @returns {DocsSlotContext} the slot context.
+   */
+  slotContext(slot: DocsSlotKey | string): DocsSlotContext {
+    return this.docSlot(slot);
   }
 }

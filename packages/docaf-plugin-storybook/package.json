@@ -1,0 +1,23 @@
+{
+  "name": "@decaf-ts/docaf-plugin-storybook",
+  "version": "0.1.0",
+  "description": "Optional docaf generator plugin that resolves BetterDocs @story tags into Storybook previews.",
+  "type": "module",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "docaf-storybook",
+      "capabilities": ["generator", "docs"],
+      "entry": "./index.ts"
+    }
+  },
+  "peerDependencies": {
+    "@decaf-ts/docaf": ">=0.0.0",
+    "@decaf-ts/integrations": "^1.5.0",
+    "@decaf-ts/ui-decorators": "^1.4.0"
+  }
+}

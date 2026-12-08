@@ -9,6 +9,11 @@ import { NavigationEnd, Router } from "@angular/router";
 import { ModelRendererComponent } from "@decaf-ts/for-angular";
 import { filter, Subscription } from "rxjs";
 import type { DocsSiteLayout } from "../../../ui/layouts/DocsSiteLayout";
+import {
+  DocsPageContextService,
+  type DocsSlotContext,
+} from "../../plugins/context";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 import { DocsAngularRuntime } from "../../runtime/DocsAngularRuntime";
 
 /**
@@ -29,7 +34,7 @@ import { DocsAngularRuntime } from "../../runtime/DocsAngularRuntime";
 @Component({
   selector: "docs-page-host",
   standalone: true,
-  imports: [CommonModule, ModelRendererComponent],
+  imports: [CommonModule, ModelRendererComponent, DocsSlot],
   templateUrl: "./docs-page-host.component.html",
   styleUrl: "./docs-page-host.component.css",
 })
@@ -45,7 +50,8 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
   constructor(
     private readonly runtime: DocsAngularRuntime,
     private readonly router: Router,
-    private readonly changeDetector: ChangeDetectorRef
+    private readonly changeDetector: ChangeDetectorRef,
+    private readonly pageContext: DocsPageContextService
   ) {}
 
   /**
@@ -69,6 +75,25 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
     this.subscription?.unsubscribe();
   }
 
+  /** @description Slot context for the site-layout outlet. */
+  get siteSlotContext(): DocsSlotContext {
+    const layout = this.layout;
+    return {
+      slot: "docs.layout.site",
+      route: layout?.route,
+      pageUid: layout?.pageUid,
+      pageKind: layout?.body?.content?.kind,
+    };
+  }
+
+  private publishContext(layout: DocsSiteLayout): void {
+    this.pageContext.set({
+      route: layout.route,
+      pageUid: layout.pageUid,
+      pageKind: layout.body?.content?.kind,
+    });
+  }
+
   private async load(route: string): Promise<void> {
     if (route === this.currentRoute) return;
     this.currentRoute = route;
@@ -76,8 +101,10 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
     try {
       const service = await this.runtime.initialize();
       this.layout = await service.resolveLayout(route);
+      this.publishContext(this.layout);
     } catch (error) {
       this.layout = undefined;
+      this.pageContext.clear();
       this.error = (error as Error).message ?? String(error);
     }
     this.changeDetector.detectChanges();

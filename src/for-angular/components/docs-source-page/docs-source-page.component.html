@@ -1,13 +1,19 @@
 <article class="docs-page docs-source-page">
   @if (symbolBlock) {
     <div class="docs-page-symbol">
-      <ngx-decaf-component-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock"></ngx-decaf-component-renderer>
+      <ng-container *docsSlot="docSlot('docs.symbol', symbolBlock)">
+        <ngx-decaf-component-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock"></ngx-decaf-component-renderer>
+      </ng-container>
     </div>
   }
   @if (sourceBlock) {
-    <ngx-decaf-component-renderer [tag]="sourceBlock.tag" [globals]="sourceBlock"></ngx-decaf-component-renderer>
+    <ng-container *docsSlot="docSlot('docs.source', sourceBlock)">
+      <ngx-decaf-component-renderer [tag]="sourceBlock.tag" [globals]="sourceBlock"></ngx-decaf-component-renderer>
+    </ng-container>
   }
   @for (block of extraBlocks; track $index) {
-    <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+    <ng-container *docsSlot="leafSlot(block)">
+      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+    </ng-container>
   }
 </article>

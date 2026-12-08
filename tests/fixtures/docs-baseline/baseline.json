@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "docsPluginVersion": "docs-plugin-v1",
+  "docsPluginVocabulary": "tests/fixtures/docs-baseline/docs-plugin-v1.json",
+  "generator": "scripts/baseline/generate.mjs",
+  "normalizedBy": "scripts/baseline/normalize-dom.mjs",
+  "contractVersions": {
+    "@decaf-ts/ui-decorators": "1.4.0",
+    "@decaf-ts/for-angular": "1.2.1"
+  },
+  "source": {
+    "fixture": "tests/fixtures/vertical-slice/src",
+    "project": {
+      "name": "@fixture/vertical-slice",
+      "version": "1.0.0"
+    },
+    "snapshotBuild": {
+      "id": "d0-zero-plugin",
+      "sourceRevision": "d0-baseline"
+    }
+  },
+  "snapshot": {
+    "path": "tests/fixtures/docs-baseline/snapshot.json",
+    "buildId": "d0-zero-plugin",
+    "sourceRevision": "d0-baseline",
+    "contentHash": "026b5a331a8d2a77",
+    "snapshotHash": "46ca9aab1b27fca6",
+    "sha256": "973de099d229131734e65a3409df89dfa78585ea0b10e4e953513d043c0bd6b6"
+  },
+  "routes": {
+    "class": "/#/docs/classes/RamAdapter"
+  },
+  "dom": {
+    "served": {
+      "path": "tests/fixtures/docs-baseline/dom/served-class.html",
+      "sha256": "fafaf27c9da3aab67c2f77825f90f71d02dc4aa6c28546c352ad3305ece6342d"
+    },
+    "file": {
+      "path": "tests/fixtures/docs-baseline/dom/file-class.html",
+      "sha256": "fafaf27c9da3aab67c2f77825f90f71d02dc4aa6c28546c352ad3305ece6342d"
+    }
+  },
+  "regeneration": "npm run build && node scripts/baseline/generate.mjs (compare with --check)"
+}

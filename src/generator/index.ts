@@ -1,4 +1,5 @@
 export * from "./types";
+export * from "./generator";
 export * from "./diagnostics";
 export * from "./store";
 export * from "./pipeline/DocsPipeline";

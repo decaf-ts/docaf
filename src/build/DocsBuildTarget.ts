@@ -3,6 +3,7 @@ import type {
   DocComponentPreviewModel,
   DocLayoutModel,
 } from "../models";
+import type { DocsPluginHostResult } from "../plugins/types";
 
 /**
  * @description Configuration for component previews in the docs output.
@@ -173,6 +174,16 @@ export interface DocsBuildContext {
 
   /** Semantic layout descriptors the renderer maps page slots onto. */
   layouts: DocLayoutModel[];
+
+  /**
+   * Allowlisted plugin packages and their deterministic catalog, when any are configured.
+   *
+   * Set by the CLI orchestrator after it resolves the configured plugin allowlist; build targets
+   * that bundle plugins at build time read the resolved {@link DocsPluginHostResult.plugins}
+   * packages and {@link DocsPluginHostResult.catalog} from here. Absent when no plugins are
+   * configured, in which case targets produce a plugin-free site.
+   */
+  plugins?: DocsPluginHostResult;
 }
 
 /**

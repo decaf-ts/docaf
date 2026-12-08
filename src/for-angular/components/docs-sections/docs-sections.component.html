@@ -3,22 +3,30 @@
     @for (section of sections; track section.uid) {
       <section class="docs-section docs-section-{{ section.kind }}" [attr.id]="'section-' + section.key">
         @if (section.kind === "source") {
-          <docs-source [value]="sourceValue(section)"></docs-source>
+          <ng-container *docsSlot="docSlot('docs.source')">
+            <docs-source [value]="sourceValue(section)"></docs-source>
+          </ng-container>
         } @else {
           @if (section.title) {
             <h2 class="docs-section-title">{{ section.title }}</h2>
           }
           @if (section.kind === "signature") {
-            <docs-signature [section]="section"></docs-signature>
+            <ng-container *docsSlot="docSlot('docs.signature')">
+              <docs-signature [section]="section"></docs-signature>
+            </ng-container>
           } @else {
             @if (section.content) {
               <div class="docs-prose" [innerHTML]="sectionHtml(section)"></div>
             }
             @if (section.members?.length) {
-              <docs-members [items]="section.members"></docs-members>
+              <ng-container *docsSlot="docSlot('docs.members')">
+                <docs-members [items]="section.members"></docs-members>
+              </ng-container>
             }
             @if (section.examples?.length) {
-              <docs-examples [items]="section.examples"></docs-examples>
+              <ng-container *docsSlot="docSlot('docs.examples')">
+                <docs-examples [items]="section.examples"></docs-examples>
+              </ng-container>
             }
           }
         }

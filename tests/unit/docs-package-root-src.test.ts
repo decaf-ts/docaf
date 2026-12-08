@@ -92,6 +92,7 @@ describe("cli-module entry point", () => {
       "build",
       "snapshot",
       "init",
+      "plugin",
     ]);
   });
 

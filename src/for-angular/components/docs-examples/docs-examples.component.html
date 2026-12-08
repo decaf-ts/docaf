@@ -4,7 +4,9 @@
       @if (example.caption) {
         <h3 class="docs-example-caption">{{ example.caption }}</h3>
       }
-      <docs-code [code]="example.code" [language]="example.language"></docs-code>
+      <ng-container *docsSlot="docSlot('docs.code')">
+        <docs-code [code]="example.code" [language]="example.language"></docs-code>
+      </ng-container>
     </section>
   }
 </div>

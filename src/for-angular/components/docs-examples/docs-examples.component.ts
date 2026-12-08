@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { DocsCodeComponent } from "../docs-code/docs-code.component";
 import { asExamples } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the code examples attached to a documented symbol.
@@ -17,6 +18,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-examples",
   standalone: true,
   imports: [
+    DocsSlot,
     DocsCodeComponent
   ],
   templateUrl: "./docs-examples.component.html",

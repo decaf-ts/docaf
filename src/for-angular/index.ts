@@ -1,4 +1,5 @@
 export * from "./components";
+export * from "./plugins";
 export * from "./rendering/DocsAngularComponents";
 export * from "./rendering/AngularDocsRendererAdapter";
 export * from "./runtime/DocsAngularRuntime";

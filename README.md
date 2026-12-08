@@ -66,7 +66,7 @@ without changing its sources.
 
 #### Requirements
 
-- Node.js >= 20 and npm >= 10.
+- Node.js `^20.19.0 || ^22.12.0 || >=24.0.0` (the Angular CLI 21 toolchain range) and npm >= 10.
 - `@decaf-ts/docaf`, installed **in the project**. It ships a direct `docaf` binary and is
   also discovered as a `cli-module` when `@decaf-ts/cli` is installed. Use `docaf build ...`
   directly, or install `@decaf-ts/cli` and use `decaf docs build ...`. No `npm link` is
@@ -100,19 +100,6 @@ npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
 
 `docaf init` (or `decaf docs init`) validates the source selection and creates the snapshot
 directory; it never writes a config file.
-
-#### JSDoc `-t` compatibility
-
-`@decaf-ts/docaf` also ships a `publish.js` shim so an existing JSDoc setup can keep its
-`jsdocs.json` while it migrates:
-
-```bash
-npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf
-```
-
-The shim ignores JSDoc's doclets, reads the same config, maps `source`, `opts`, and
-`templates["better-docs"]` onto docaf options, and runs `docaf build`. `decaf docs build`
-remains the canonical path; `-t` exists so replacing BetterDocs is a config-only change.
 
 #### CLI reference
 
@@ -399,15 +386,20 @@ partially covered or intentionally absent are called out in
 #### Install and run
 
 BetterDocs is a JSDoc template, so it is selected with `-t` or `jsdoc.json` `opts.template`.
-docaf is a cli-module of `@decaf-ts/cli`, invoked as `decaf docs`; there is no JSDoc step and
-no template path.
+docaf is a cli-module of `@decaf-ts/cli`, invoked as `decaf docs`; the canonical path is
+`decaf docs build`. For migration, docaf also ships a JSDoc template shim: pass
+`-t ./node_modules/@decaf-ts/docaf/jsdoc`, a CommonJS entry that delegates to `docaf build`.
+Because `docaf build` uses the Angular CLI 21 toolchain, that path requires Node.js
+`^20.19.0 || ^22.12.0 || >=24.0.0` (the Angular CLI's supported range). The package-root
+alias `-t ./node_modules/@decaf-ts/docaf` works on the same range, where `require()` can load
+the ESM parcel.
 
 | BetterDocs | docaf equivalent |
 | --- | --- |
 | `npm install --save-dev better-docs` | `npm install --save-dev @decaf-ts/docaf @decaf-ts/cli` |
-| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
+| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf/jsdoc` (Node >= 20.19 compatibility shim) or `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
 | `"script": { "docs": "jsdoc -c jsdoc.json" }` | `"script": { "docs": "decaf docs build" }` |
-| `jsdoc.json` `"opts": { "template": "node_modules/better-docs" }` | No template setting; `decaf docs` discovers the docaf cli-module |
+| `jsdoc.json` `"opts": { "template": "node_modules/better-docs" }` | `"opts": { "template": "./node_modules/@decaf-ts/docaf/jsdoc" }` (Node >= 20.19 compatibility shim) or no template setting for `decaf docs` |
 | `jsdoc.json` `source.include` / `includePattern` | `--include` / `--exclude` globs |
 | `jsdoc.json` `opts.destination` | `--output` |
 | `jsdoc.json` `opts.recurse` | Recursion is built into the `--include` glob (`src/**/*.ts`) |
@@ -415,6 +407,14 @@ no template path.
 | `jsdoc.json` `opts.encoding` | Sources are always read as UTF-8 |
 | `jsdoc.json` `plugins` | The built-in BetterDocs plugin set always runs in a fixed order |
 | `jsdoc.json` `tags.allowUnknownTags: ["category"]` (or `true`) | Not needed; docaf reads known tags itself |
+
+The `-t` path is a compatibility shim, not a second implementation. `jsdoc/publish.js` is a
+thin CommonJS loader for a TypeScript shim under `src/jsdoc`; `build-scripts` compiles it into
+`lib/cjs/jsdoc` at build time. The loader reads the existing config, maps `source`, `opts`,
+and `templates["better-docs"]` onto docaf flags, and runs the docaf build. JSDoc's doclets are
+ignored. Use `-t ./node_modules/@decaf-ts/docaf/jsdoc` on Node >= 20.19 (the Angular CLI 21
+range `^20.19.0 || ^22.12.0 || >=24.0.0`); the package-root alias works on the same range.
+`decaf docs build` remains the canonical path.
 
 The three commands are `init`, `snapshot`, and `build`:
 
@@ -896,7 +896,7 @@ partial), and `GAP` (not supported).
 
 | BetterDocs capability | docaf today | State | Where covered | Note |
 | --- | --- | --- | --- | --- |
-| Install and run theme (`jsdoc -t`, `opts.template`) | `npm i @decaf-ts/docaf @decaf-ts/cli`, `decaf docs build` | P | [Install and run](#install-and-run) | No JSDoc or template path. |
+| Install and run theme (`jsdoc -t`, `opts.template`) | `npm i @decaf-ts/docaf @decaf-ts/cli`, `decaf docs build`, or the `-t` compatibility shim | P | [Install and run](#install-and-run) | `decaf docs` is canonical; `jsdoc -t ./node_modules/@decaf-ts/docaf/jsdoc` (Node >= 20.19) maps the existing jsdoc config and delegates to the docaf build; the package-root alias works on the same range. |
 | TypeScript support: transpile, type/interface/property conversion | `TypeScriptPlugin`, `TypeConverter`, one shared `ts.Program` | P | [TypeScript support](#typescript-support) | No transpilation; native AST extraction. |
 | `@category` / `@subcategory` navigation | `CategoryPlugin` | P | [`@category` / `@subcategory`](#category--subcategory) | Same tag semantics. |
 | `@component` extraction | `ComponentPlugin`, `AngularComponentExtractor` | P | [`@component`](#component) | Angular only; inherited inputs/outputs supported. |
@@ -957,10 +957,14 @@ setting is a CLI argument; the CLI never reads or discovers a configuration file
 decaf docs init [options]
 decaf docs snapshot [options]
 decaf docs build [options]
+decaf docs plugin create <id> [options]
+decaf docs plugin list [options]
 
 docaf init [options]       # direct binary, same options
 docaf snapshot [options]
 docaf build [options]
+docaf plugin create <id> [options]
+docaf plugin list [options]
 ```
 
 | Command | Behavior |
@@ -968,6 +972,8 @@ docaf build [options]
 | `init` | Validates the source selection, resolves paths, and creates the snapshot directory. Never writes a config file. |
 | `snapshot` | Extracts sources, publishes the documentation, and writes the snapshot and build cache. No renderer runs. |
 | `build` | Prepares or reuses a snapshot, then builds each selected renderer target into an isolated staging directory and publishes it atomically. |
+| `plugin create <id>` | Scaffolds an installable docaf plugin package (manifest, peers, panel/page/theme/locale/generator examples). `--allowlist` adds it to `docaf.plugins`; it never installs or builds. |
+| `plugin list` | Prints the effective allowlist (default bundled plugins plus project `docaf.plugins` and `--plugin` entries) with resolved ids/versions. Resolves only listed entries; never scans `node_modules` or enables anything. |
 
 All three commands accept the source, customization, and target options below.
 
@@ -982,6 +988,8 @@ All three commands accept the source, customization, and target options below.
 | `--snapshot-dir <path>` | `./.decaf-docs` | Snapshot and build-cache directory |
 | `--snapshot-file <name>` | `snapshot.json` | Snapshot file name |
 | `--plugins <names...>` | built-in set | TDS-compatible plugin names (compatibility only) |
+| `--plugin <spec>` | none | Explicit plugin allowlist entry: npm package spec or path (repeatable). Extends the project `docaf.plugins` list; prefix `!` disables a default plugin. docaf never scans `node_modules` |
+| `--plugin-config <json>` | none | JSON props/settings object passed to every plugin `setup` |
 | `--extractors <names...>` | `angular` | Component extractors (only `angular` is implemented) |
 | `--theme <name>` | built-in stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
@@ -1004,6 +1012,37 @@ All three commands accept the source, customization, and target options below.
 `--renderer` and `--targets` are mutually exclusive. `--plugins`, `--theme`, and `--layout`
 are accepted with a compatibility warning; the built-in BetterDocs plugin set and the
 built-in stylesheet always run. Unknown plugin or extractor names are rejected.
+
+`--plugin` is the explicit allowlist for docaf plugins: an npm package spec or path, repeatable,
+extending the `docaf.plugins` array in the project `package.json`. docaf loads only allowlisted
+packages and never scans `node_modules` or auto-discovers plugins. Each plugin declares
+`decaf.plugin` in its `package.json`, and docaf writes a deterministic `plugins.json` catalog
+(plugin id/version, entry SHA-256, contributions, and asset refs) into the snapshot directory.
+`--plugin-config` passes a JSON props/settings object to every plugin `setup`. A missing or
+invalid manifest, or a missing entry, fails the build with a `DOCAF_PLUGIN_*` diagnostic; an
+installed but unlisted package is ignored.
+
+**Default bundled plugins.** docaf's default allowlist enables `@decaf-ts/docaf-plugin-component`
+(`docaf-component`) and `@decaf-ts/docaf-plugin-storybook` (`docaf-storybook`), the ordinary
+`decaf.plugin` packages that implement the `@component` and `@story` extraction steps as E3
+`generator` contributions. They are default-on so upgrades keep the behaviour and are
+individually disableable with a negated allowlist entry (`"!@decaf-ts/docaf-plugin-storybook"` in
+`docaf.plugins`, or `--plugin '!@decaf-ts/docaf-plugin-storybook'`). Disabling one removes only
+its contribution; disabling both leaves the pre-plugin extraction and, with no other plugins
+allowlisted, writes no catalog.
+
+**Authoring plugins.** `docaf plugin create <id>` scaffolds an installable package with a
+`decaf.plugin` manifest (`apiVersion` 2, id, capabilities, entry) and peer dependencies
+(`@angular/core` matching docaf's major/minor, `@decaf-ts/ui-decorators`, and
+`@decaf-ts/integrations`) aligned to the running host. The package contributes an example
+panel, page, theme, locale namespace, and `@generator` contribution. The workflow is
+create → install (`npm install ./plugins/<id>`) → allowlist (`docaf.plugins` or `--plugin`) →
+build; removing the allowlist entry disables the plugin. `docaf plugin list` prints the
+effective allowlist (default bundled plugins plus project and `--plugin` entries) with resolved
+versions and never enables anything. A plugin whose declared
+Angular or plugin-API peer range excludes the host version fails with
+`DOCAF_PLUGIN_PEER_MISMATCH` naming the plugin, peer, declared range, and installed version.
+See [PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md) for the full guide.
 
 **Path trust.** This is a single-user local developer tool. `--output`, `--tsconfig`,
 `--snapshot-dir`, and `--snapshot-file` are resolved with the operator's privileges and are
@@ -1050,6 +1089,12 @@ Configuration and selection:
 | `DOCAF_CLI_SELECTION_CONFLICT` | `--renderer` and `--targets` used together |
 | `DOCAF_SNAPSHOT_MUTATED` | A renderer modified the published snapshot |
 | `DOCAF_PACKAGE_ROOT` | The docaf package root could not be located; install it or set `DOCAF_PACKAGE_ROOT` |
+| `DOCAF_PLUGIN_PEER_MISMATCH` | A plugin's `@angular/core` or `@decaf-ts/ui-decorators` peer range excludes the docaf host version |
+| `DOCAF_PLUGIN_MANIFEST_INVALID` | Missing/invalid `decaf.plugin` manifest or unsupported `apiVersion` |
+| `DOCAF_PLUGIN_ENTRY_MISSING` / `DOCAF_PLUGIN_ENTRY_INVALID` | The plugin entry is missing or escapes its package |
+| `DOCAF_PLUGIN_PACKAGE_NOT_FOUND` / `DOCAF_PLUGIN_SPEC_INVALID` | An allowlist entry is not installed or is not a valid package name/path |
+| `DOCAF_PLUGIN_GENERATOR_HANDLER_MISSING` | A `generator` contribution names a `handler` that is not an exported constructable class in the plugin entry |
+| `DOCAF_PLUGIN_SCAFFOLD_*` | `docaf plugin create` rejected the id/capabilities or the target directory is not empty |
 
 Extraction and publication:
 

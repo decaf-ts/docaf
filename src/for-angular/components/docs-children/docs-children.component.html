@@ -1,3 +1,5 @@
 @for (block of blocks; track $index) {
-  <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+  <ng-container *docsSlot="leafSlot(block)">
+    <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+  </ng-container>
 }

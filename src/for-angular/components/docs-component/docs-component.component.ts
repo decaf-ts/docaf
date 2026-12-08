@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { DocsChildrenComponent } from "../docs-children/docs-children.component";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the metadata (selector, inputs, outputs) of a documented component.
@@ -18,6 +19,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-component-metadata",
   standalone: true,
   imports: [
+    DocsSlot,
     DocsChildrenComponent
   ],
   templateUrl: "./docs-component.component.html",

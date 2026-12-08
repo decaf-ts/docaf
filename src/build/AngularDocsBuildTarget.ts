@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type {
@@ -10,6 +11,12 @@ import type {
 } from "../snapshot/records";
 import { DocsBuildError } from "../generator/diagnostics";
 import { resolveDocafPackageRoot } from "../package-root";
+import { isPluginPathSpec } from "../plugins/resolver";
+import type {
+  DocsPluginHostResult,
+  DocsPluginPackage,
+  DocsPluginsCatalog,
+} from "../plugins/types";
 import { chooseSlogan } from "./slogans";
 import {
   DocsSnapshotValidationError,
@@ -57,12 +64,45 @@ function pascal(value: string): string {
   return /^[0-9]/.test(safe) ? `Docs${safe}` : safe;
 }
 
+function isRenderablePlugin(
+  plugin: DocsPluginPackage,
+  catalog: DocsPluginsCatalog | undefined
+): boolean {
+  const entry = catalog?.plugins.find(
+    (candidate) => candidate.id === plugin.manifest.id
+  );
+  if (!entry || !entry.contributions.length) return true;
+  return entry.contributions.some(
+    (contribution) => contribution.kind !== "generator"
+  );
+}
+
 const CODE_IDENTIFIER_PATTERN = /^[_$A-Za-z][_$A-Za-z0-9]*$/;
 
 function explicitRelative(from: string, target: string): string {
   let relative = path.relative(from, target).split(path.sep).join("/");
   if (!relative.startsWith(".")) relative = `./${relative}`;
   return relative.replace(/\.tsx?$/, "");
+}
+
+/**
+ * @description Creates a deterministic pseudo-random number generator from a seed.
+ * @summary Hashes the seed with SHA-256 and uses the first 32 bits as the initial state of a
+ * 32-bit linear congruential generator, so the same seed always produces the same sequence. The
+ * Angular target uses it to pick a footer slogan deterministically from the project name and
+ * version, keeping repeated builds byte-for-byte stable.
+ * @param {string} seed - Value that seeds the generator (for example `"<name>:<version>"`).
+ * @returns {() => number} A function returning successive numbers in the `[0, 1)` range.
+ * @function deterministicRandom
+ * @memberOf module:docaf.build
+ */
+function deterministicRandom(seed: string): () => number {
+  const digest = createHash("sha256").update(seed).digest();
+  let value = digest.readUInt32BE(0);
+  return () => {
+    value = (value * 1664525 + 1013904223) >>> 0;
+    return value / 0x100000000;
+  };
 }
 
 function isInside(root: string, candidate: string): boolean {
@@ -120,6 +160,19 @@ export interface AngularDocsBuildTargetOptions {
  * node_modules when possible. During the build it spawns the resolved `ng` binary, then copies
  * the produced `dist/browser` output back into the output directory, removing any stale files
  * except the app scaffold. Errors are reported as {@link DocsBuildError} diagnostics.
+ *
+ * Allowlisted plugins are bundled at build time rather than loaded at runtime: preparation copies
+ * each plugin's static assets under `assets/plugins/<pluginId>`, merges its theme stylesheets and
+ * locale namespaces into the generated app, and emits a generated `plugin-registry.ts` whose
+ * `DOCS_ANGULAR_PLUGINS` object is provided to the application. Plugin pages become
+ * {@link PageContribution}-driven routes and plugin panels reach the runtime registry, so the
+ * resulting site stays static, AOT-compiled, and safe to open over `file://`.
+ *
+ * A plugin entry may be supplied in either of two formats: (a) a compiled Angular library, which
+ * the generated registry imports statically, or (b) TypeScript source, whose file is added to the
+ * generated `tsconfig.app.json` `include` so Angular AOT-compiles it with the app. Because no
+ * runtime JIT compiler is shipped, every plugin component must be Angular-compiled through one of
+ * those paths.
  * @class AngularDocsBuildTarget
  * @param {AngularDocsBuildTargetOptions} [options] Overrides for the build configuration,
  * package root, and spawned-process timeout.
@@ -147,6 +200,30 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     slogan?: string;
     css: string[];
   };
+  /**
+   * Allowlisted plugin host prepared by the CLI orchestrator, captured from
+   * {@link DocsBuildContext.plugins} during {@link AngularDocsBuildTarget.prepare}.
+   * Holds the resolved plugin packages plus their deterministic catalog; `undefined`
+   * when no plugins are configured.
+   */
+  private pluginHost?: DocsPluginHostResult;
+  /**
+   * Source of the generated `plugin-registry.ts` module.
+   *
+   * Built by {@link AngularDocsBuildTarget.renderPluginRegistry} from the allowlisted
+   * plugin packages and their catalog, then written into the scaffold by
+   * {@link AngularDocsBuildTarget.writeProjectFiles}. Empty until preparation runs.
+   */
+  private pluginRegistrySource = "";
+  /**
+   * Stylesheet hrefs contributed by plugin themes.
+   *
+   * Collected from the catalog's theme contributions during
+   * {@link AngularDocsBuildTarget.preparePluginResources}; relative hrefs point at assets
+   * copied under `assets/plugins/<pluginId>`, and the list is appended to the site's
+   * customization CSS so the generated `index.html` links the theme stylesheets.
+   */
+  private pluginThemeLinks: string[] = [];
 
   constructor(options: AngularDocsBuildTargetOptions = {}) {
     this.configuration = options.configuration ?? "production";
@@ -181,6 +258,13 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
    * config, routes, index.html, styles, preview registry with synthetic preview components),
    * copies i18n assets, and links `node_modules` into the scaffold when the project layout
    * allows it. The scaffold lives under `<output>/.docaf-angular-app`.
+   *
+   * When the context carries an allowlisted plugin host, preparation also runs the plugin steps
+   * via {@link AngularDocsBuildTarget.preparePluginResources}: plugin static assets are copied to
+   * `assets/plugins/<pluginId>`, theme stylesheets are registered for the generated
+   * `index.html`, locale namespaces are merged into the `en.js` data script, the catalog is
+   * written to `assets/plugins/plugins.json`, and a generated `plugin-registry.ts` is staged for
+   * {@link AngularDocsBuildTarget.writeProjectFiles}.
    * @param {DocsBuildContext} context - The build context to prepare from.
    * @returns {Promise<void>} Resolves when the scaffold is ready for `build`.
    * @throws {DocsBuildError} When the snapshot is missing or invalid, or scaffold files
@@ -188,6 +272,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
    */
   async prepare(context: DocsBuildContext): Promise<void> {
     this.snapshot = await this.readSnapshot(context);
+    this.pluginHost = context.plugins;
     const appDir = path.join(context.outputDirectory, APP_DIRECTORY);
     const srcDir = path.join(appDir, "src");
     const appSourceDir = path.join(srcDir, "app");
@@ -226,20 +311,23 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       path.join(forAngularRoot, "assets", "i18n", "en.json"),
       path.join(appDir, "public", "assets", "i18n", "en.json")
     );
-    await this.writeDataScript(
-      path.join(appDir, "public", "assets", "i18n", "en.js"),
-      "__DOCAF_DOCS_I18N__",
-      {
-        en: JSON.parse(
-          await fs.readFile(
-            path.join(forAngularRoot, "assets", "i18n", "en.json"),
-            "utf8"
-          )
-        ),
-      }
+    const baseTranslations = JSON.parse(
+      await fs.readFile(
+        path.join(forAngularRoot, "assets", "i18n", "en.json"),
+        "utf8"
+      )
     );
 
     this.customization = await this.prepareCustomization(context, appDir);
+    const pluginTranslations = await this.preparePluginResources(
+      appDir,
+      appSourceDir
+    );
+    await this.writeDataScript(
+      path.join(appDir, "public", "assets", "i18n", "en.js"),
+      "__DOCAF_DOCS_I18N__",
+      { en: { ...baseTranslations, ...pluginTranslations } }
+    );
     await this.writeProjectFiles(context, appDir, srcDir, appSourceDir);
     await this.writePreviewModules(
       context,
@@ -247,6 +335,242 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       previewDirectory
     );
     await this.ensureDependencies(appDir);
+  }
+
+  /**
+   * Stages the allowlisted plugins into the generated Angular application.
+   *
+   * Works from the captured {@link AngularDocsBuildTarget.pluginHost}; when it is absent the
+   * method is a no-op that returns no translations. For every plugin (sorted by manifest id for
+   * determinism) it copies the catalog's static, non-remote assets from the plugin package into
+   * the app's `public` tree using each asset's `target` path, records the catalog's theme
+   * stylesheets in {@link AngularDocsBuildTarget.pluginThemeLinks} (resolving relative asset
+   * references to their copied `target`), and deep-merges the locale files of each contribution
+   * into the namespace-keyed `translations` result. The full catalog is written to
+   * `assets/plugins/plugins.json`, the theme links are appended to the customization CSS, and
+   * {@link AngularDocsBuildTarget.renderPluginRegistry} produces the registry source stored in
+   * {@link AngularDocsBuildTarget.pluginRegistrySource}.
+   * @param {string} appDir - Root of the scaffolded Angular app.
+   * @param {string} appSourceDir - The app's `src/app` directory, used to compute relative
+   * plugin import specifiers.
+   * @returns {Promise<Record<string, unknown>>} Locale namespaces keyed by namespace, ready to
+   * merge into the generated `en.js` translation payload.
+   */
+  private async preparePluginResources(
+    appDir: string,
+    appSourceDir: string
+  ): Promise<Record<string, unknown>> {
+    this.pluginThemeLinks = [];
+    this.pluginRegistrySource = "";
+    const host = this.pluginHost;
+    const plugins = [...(host?.plugins ?? [])].sort((left, right) =>
+      left.manifest.id.localeCompare(right.manifest.id)
+    );
+    const catalog = host?.catalog;
+    const byId = new Map(
+      plugins.map((plugin) => [plugin.manifest.id, plugin])
+    );
+    const assetsRoot = path.join(appDir, "public", "assets", "plugins");
+    await fs.rm(assetsRoot, { recursive: true, force: true });
+    const translations: Record<string, unknown> = {};
+
+    if (catalog) {
+      for (const plugin of plugins) {
+        const entry = catalog.plugins.find(
+          (candidate) => candidate.id === plugin.manifest.id
+        );
+        for (const asset of entry?.assets ?? []) {
+          if (asset.remote || !asset.path || !asset.target) continue;
+          const source = path.join(plugin.packageDir, asset.path);
+          if (!existsSync(source)) continue;
+          const destination = path.join(appDir, "public", asset.target);
+          await fs.mkdir(path.dirname(destination), { recursive: true });
+          await fs.copyFile(source, destination);
+        }
+      }
+
+      const themeLinks: string[] = [];
+      for (const contribution of catalog.contributions.theme) {
+        const entry = catalog.plugins.find(
+          (candidate) => candidate.id === contribution.pluginId
+        );
+        for (const stylesheet of contribution.stylesheets) {
+          if (/^https:\/\//i.test(stylesheet)) {
+            if (!themeLinks.includes(stylesheet)) themeLinks.push(stylesheet);
+            continue;
+          }
+          const asset = entry?.assets.find(
+            (candidate) =>
+              candidate.kind === "theme" && candidate.reference === stylesheet
+          );
+          const href = asset?.target ?? stylesheet;
+          if (!themeLinks.includes(href)) themeLinks.push(href);
+        }
+      }
+      this.pluginThemeLinks = themeLinks;
+
+      for (const locale of catalog.contributions.locales) {
+        const plugin = byId.get(locale.pluginId ?? "");
+        const entry = catalog.plugins.find(
+          (candidate) => candidate.id === locale.pluginId
+        );
+        if (!plugin) continue;
+        for (const file of locale.files) {
+          const asset = entry?.assets.find(
+            (candidate) =>
+              candidate.kind === "locale" && candidate.reference === file
+          );
+          if (!asset?.path) continue;
+          try {
+            const parsed = JSON.parse(
+              await fs.readFile(path.join(plugin.packageDir, asset.path), "utf8")
+            ) as unknown;
+            if (parsed === null || typeof parsed !== "object") continue;
+            const existing =
+              translations[locale.namespace] &&
+              typeof translations[locale.namespace] === "object"
+                ? (translations[locale.namespace] as Record<string, unknown>)
+                : {};
+            translations[locale.namespace] = {
+              ...existing,
+              ...(parsed as Record<string, unknown>),
+            };
+          } catch {
+            // Unreadable locale assets are reported by asset validation.
+          }
+        }
+      }
+
+      await this.writeJson(path.join(assetsRoot, "plugins.json"), catalog);
+    }
+
+    if (this.customization) {
+      for (const link of this.pluginThemeLinks) {
+        if (!this.customization.css.includes(link)) {
+          this.customization.css.push(link);
+        }
+      }
+    }
+
+    this.pluginRegistrySource = this.renderPluginRegistry(
+      plugins,
+      catalog,
+      appSourceDir
+    );
+    return translations;
+  }
+
+  /**
+   * Generates the source of the scaffold's `plugin-registry.ts` module.
+   *
+   * Emits a TypeScript module that imports each allowlisted plugin package as a namespace, then
+   * re-exports a single `DOCS_ANGULAR_PLUGINS` object. That object exposes the catalog's `panels`,
+   * `pages`, `theme`, and `locales` contributions and a `components` map built from every
+   * function exported by a plugin (keyed by both `<pluginId>:<name>` and plain `<name>`), so the
+   * generated routes and runtime registry can resolve plugin pages and panels statically. With no
+   * plugins the module exports an empty registry constant. The emitted code is marked
+   * `@ts-nocheck` because it imports arbitrary plugin entrypoints.
+   * @param {readonly DocsPluginPackage[]} plugins - Allowlisted plugin packages, already sorted
+   * by manifest id.
+   * @param {DocsPluginHostResult["catalog"] | undefined} catalog - The deterministic contribution
+   * catalog; when absent an empty catalog is emitted.
+   * @param {string} appSourceDir - The app's `src/app` directory, used to compute plugin import
+   * specifiers.
+   * @returns {string} The generated module source, written later by
+   * {@link AngularDocsBuildTarget.writeProjectFiles}.
+   */
+  private renderPluginRegistry(
+    plugins: readonly DocsPluginPackage[],
+    catalog: DocsPluginHostResult["catalog"] | undefined,
+    appSourceDir: string
+  ): string {
+    const header = [
+      "// @ts-nocheck",
+      "// Generated by @decaf-ts/docaf. Do not edit by hand.",
+    ];
+    const renderablePlugins = plugins.filter((plugin) =>
+      isRenderablePlugin(plugin, catalog)
+    );
+    if (!renderablePlugins.length) {
+      return [
+        ...header,
+        "const CATALOG = { panels: [], pages: [], theme: [], locales: [], flow: [], generators: [], catalogRevision: 1 };",
+        "export const DOCS_ANGULAR_PLUGINS = { panels: [], pages: [], theme: [], locales: [], components: {} };",
+        "",
+      ].join("\n");
+    }
+    const imports = renderablePlugins.map(
+      (plugin, index) =>
+        `import * as docsPlugin${index} from ${JSON.stringify(
+          this.pluginImportSpec(plugin, appSourceDir)
+        )};`
+    );
+    const spreads = renderablePlugins.map(
+      (plugin, index) =>
+        `    ...docsComponentsFor(docsPlugin${index}, ${JSON.stringify(
+          plugin.manifest.id
+        )}),`
+    );
+    const catalogJson = JSON.stringify(
+      catalog?.contributions ?? {
+        catalogRevision: 1,
+        panels: [],
+        pages: [],
+        flow: [],
+        theme: [],
+        locales: [],
+        generators: [],
+      }
+    );
+    return [
+      ...header,
+      ...imports,
+      "",
+      "function docsComponentsFor(namespace, pluginId) {",
+      "  const components = {};",
+      "  for (const [name, value] of Object.entries(namespace)) {",
+      '    if (typeof value !== "function") continue;',
+      "    components[`${pluginId}:${name}`] = value;",
+      "    if (!(name in components)) components[name] = value;",
+      "  }",
+      "  return components;",
+      "}",
+      "",
+      `const CATALOG = ${catalogJson};`,
+      "",
+      "export const DOCS_ANGULAR_PLUGINS = {",
+      "  panels: CATALOG.panels,",
+      "  pages: CATALOG.pages,",
+      "  theme: CATALOG.theme,",
+      "  locales: CATALOG.locales,",
+      "  components: {",
+      ...spreads,
+      "  },",
+      "};",
+      "",
+    ].join("\n");
+  }
+
+  /**
+   * Computes the module specifier used to import a plugin from the generated registry.
+   *
+   * Path-like specs (local directories, `file:` URLs, or absolute paths, as classified by
+   * {@link isPluginPathSpec}) resolve to an explicit relative specifier pointing at the plugin's
+   * resolved entry file inside the scaffold; package specs are emitted verbatim as the package
+   * name so Angular's AOT build resolves them from `node_modules`.
+   * @param {DocsPluginPackage} plugin - Resolved plugin package to import.
+   * @param {string} appSourceDir - The app's `src/app` directory the relative specifier is
+   * resolved from.
+   * @returns {string} The import specifier for the generated `plugin-registry.ts`.
+   */
+  private pluginImportSpec(
+    plugin: DocsPluginPackage,
+    appSourceDir: string
+  ): string {
+    if (isPluginPathSpec(plugin.spec)) {
+      return explicitRelative(appSourceDir, plugin.entryPath);
+    }
+    return plugin.packageName;
   }
 
   /**
@@ -457,7 +781,14 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       title: config.title,
       navLinks: config.navLinks ?? [],
       trackingCode: config.trackingCode,
-      slogan: chooseSlogan(context.projectRoot),
+      slogan: chooseSlogan(
+        context.projectRoot,
+        deterministicRandom(
+          `${context.config.project?.name ?? ""}:${
+            context.config.project?.version ?? ""
+          }`
+        )
+      ),
       css,
     };
   }
@@ -480,6 +811,23 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     return normalized;
   }
 
+  /**
+   * Writes the generated Angular application sources into the scaffold.
+   *
+   * Emits `angular.json`, the tsconfig and package manifests, `main.ts`, the root component,
+   * the application config, the router configuration, `index.html`, and the stylesheet. The app
+   * config provides the generated `DOCS_ANGULAR_PLUGINS` object under the
+   * `DOCS_ANGULAR_PLUGINS` injection token alongside the preview and runtime providers, and the
+   * routes prepend one {@link PageContribution}-driven route per plugin page (resolving each
+   * page's component from the generated component map) before the catch-all docs host route. The
+   * plugin registry produced by {@link AngularDocsBuildTarget.renderPluginRegistry} is written to
+   * `plugin-registry.ts`, falling back to an empty registry when no plugins were staged.
+   * @param {DocsBuildContext} context - The build context (project metadata, output base href).
+   * @param {string} appDir - Root of the scaffolded Angular app.
+   * @param {string} srcDir - The app's `src` directory.
+   * @param {string} appSourceDir - The app's `src/app` directory.
+   * @returns {Promise<void>} Resolves when every scaffold source file has been written.
+   */
   private async writeProjectFiles(
     context: DocsBuildContext,
     appDir: string,
@@ -559,6 +907,30 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     };
     await this.writeJson(path.join(appDir, "angular.json"), angularJson);
 
+    /**
+     * Relative paths of plugin entries authored as TypeScript source, appended to the generated
+     * `tsconfig.app.json` `include` so Angular AOT-compiles them alongside the app. Only `.ts` and
+     * `.tsx` entries are collected; compiled JavaScript entries resolve through their registry
+     * import specifier instead. Each entry is resolved through `realpath` before being made
+     * relative to the generated app directory, so locally installed plugins reached through a
+     * symlink (for example via `npm link` or a workspace) contribute their real source location,
+     * ensuring Angular compiles the same file the host loaded.
+     */
+    const pluginTypeScriptIncludes = (this.pluginHost?.plugins ?? [])
+      .filter((plugin) =>
+        isRenderablePlugin(plugin, this.pluginHost?.catalog)
+      )
+      .map((plugin) => plugin.entryPath)
+      .filter((entryPath) => /\.tsx?$/.test(entryPath))
+      .map((entryPath) => {
+        let resolved = entryPath;
+        try {
+          resolved = realpathSync(entryPath);
+        } catch {
+          resolved = entryPath;
+        }
+        return path.relative(appDir, resolved).split(path.sep).join("/");
+      });
     const tsconfig = {
       compileOnSave: false,
       compilerOptions: {
@@ -580,6 +952,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
         allowSyntheticDefaultImports: true,
         esModuleInterop: true,
         resolveJsonModule: true,
+        allowJs: true,
         importHelpers: true,
       },
       angularCompilerOptions: {
@@ -587,7 +960,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
         strictInjectionParameters: false,
         fullTemplateTypeCheck: false,
       },
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.ts", ...pluginTypeScriptIncludes],
     };
     await this.writeJson(path.join(appDir, "tsconfig.app.json"), tsconfig);
 
@@ -639,9 +1012,11 @@ import { of } from "rxjs";
 import { provideIonicAngular, IonicRouteStrategy } from "@ionic/angular/standalone";
 import { provideDecafI18nConfig } from "@decaf-ts/for-angular";
 import {
+  DOCS_ANGULAR_PLUGINS as DOCS_ANGULAR_PLUGINS_TOKEN,
   DOCS_ANGULAR_PREVIEWS,
   DocsAngularRuntime,
 } from "@decaf-ts/docaf/for-angular";
+import { DOCS_ANGULAR_PLUGINS } from "./plugin-registry";
 import { routes } from "./app.routes";
 import { DOCS_PREVIEWS } from "./preview-registry";
 
@@ -675,6 +1050,10 @@ export const appConfig: ApplicationConfig = {
     },
     { provide: DOCS_ANGULAR_PREVIEWS, useValue: DOCS_PREVIEWS },
     {
+      provide: DOCS_ANGULAR_PLUGINS_TOKEN,
+      useValue: DOCS_ANGULAR_PLUGINS,
+    },
+    {
       provide: DocsAngularRuntime,
       useFactory: () =>
         new DocsAngularRuntime(DOCS_PREVIEWS as any, fileSnapshot()),
@@ -684,14 +1063,39 @@ export const appConfig: ApplicationConfig = {
 `;
     await this.write(path.join(appSourceDir, "app.config.ts"), runtimeFile);
 
-    const routesFile = `import { Routes } from "@angular/router";
+    const routesFile = `// @ts-nocheck
+import { Routes } from "@angular/router";
 import { DocsPageHostComponent } from "@decaf-ts/docaf/for-angular";
+import { DOCS_ANGULAR_PLUGINS } from "./plugin-registry";
+
+function docsPagePath(value: string): string {
+  return String(value ?? "").replace(/^\\/+/, "").replace(/\\/+$/, "");
+}
+
+const pluginRoutes = (DOCS_ANGULAR_PLUGINS.pages ?? [])
+  .map((page) => {
+    const name = page.component ?? page.id;
+    const component =
+      (page.pluginId
+        ? DOCS_ANGULAR_PLUGINS.components[page.pluginId + ":" + name]
+        : undefined) ?? DOCS_ANGULAR_PLUGINS.components[name];
+    return component
+      ? { path: docsPagePath(page.path), component }
+      : undefined;
+  })
+  .filter((route) => Boolean(route));
 
 export const routes: Routes = [
+  ...pluginRoutes,
   { path: "**", component: DocsPageHostComponent },
 ];
 `;
     await this.write(path.join(appSourceDir, "app.routes.ts"), routesFile);
+    await this.write(
+      path.join(appSourceDir, "plugin-registry.ts"),
+      this.pluginRegistrySource ||
+        "// @ts-nocheck\nexport const DOCS_ANGULAR_PLUGINS = { panels: [], pages: [], theme: [], locales: [], components: {} };\n"
+    );
 
     const storybookOrigins = this.storybookOrigins(context.config);
     const indexHtml = `<!doctype html>

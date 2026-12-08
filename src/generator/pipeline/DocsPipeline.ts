@@ -11,12 +11,17 @@ import type {
 } from "../types";
 import { DocsBuildError, DocsDiagnostics } from "../diagnostics";
 import { CategoryPlugin } from "../betterdocs/CategoryPlugin";
-import { ComponentPlugin } from "../betterdocs/ComponentPlugin";
 import { ImportTypePlugin } from "../betterdocs/ImportTypePlugin";
 import { LoadPlugin } from "../betterdocs/LoadPlugin";
-import { StorybookPlugin } from "../betterdocs/StorybookPlugin";
 import { TypeScriptPlugin } from "../betterdocs/typescript/TypeScriptPlugin";
 import { AngularComponentExtractor } from "../extractors/AngularComponentExtractor";
+import {
+  DEFAULT_GENERATOR_REGISTRATIONS,
+  createDocsGeneratorContext,
+  instantiateGeneratorPlugins,
+  type DocsGeneratorRegistration,
+  type OrderedDocsPlugin,
+} from "../generator";
 import { commonDirectory } from "../paths";
 
 /**
@@ -33,6 +38,15 @@ export interface DocsPipelineOptions {
   rootNames: readonly string[];
   compilerOptions?: ts.CompilerOptions;
   plugins?: readonly DecafDocsPlugin[];
+  /**
+   * Generator plugin registrations to instantiate and run in the pipeline.
+   *
+   * When `undefined`, {@link DEFAULT_GENERATOR_REGISTRATIONS} is used, enabling the built-in
+   * component (order 200) and Storybook (order 300) generators. An empty array disables generator
+   * plugins entirely. Otherwise the supplied registrations replace the defaults and each runs at
+   * its own `order` among the pipeline's built-in plugins.
+   */
+  generatorPlugins?: readonly DocsGeneratorRegistration[];
   componentExtractors?: readonly ComponentExtractor[];
   allowedRoots?: readonly string[];
   typeMode?: "betterdocs" | "native";
@@ -129,8 +143,23 @@ function syntacticDiagnostics(
 }
 
 /**
- * The plugin lifecycle pipeline. A single `ts.Program` and `ts.TypeChecker`
- * are shared by every source and every plugin for the whole build.
+ * @description The plugin lifecycle pipeline that parses sources into doclets.
+ * @summary A single `ts.Program` and `ts.TypeChecker` are shared by every source and every plugin
+ * for the whole build. A run collects the source files, builds the program, assembles one ordered
+ * plugin list, and drives the `beforeParse`, `newDoclet`, and `afterParse` hooks. Generator
+ * plugins are instantiated from {@link DocsPipelineOptions.generatorPlugins} (or the default
+ * registrations) and interleaved with the built-in category, import-type, and load plugins by
+ * `order`.
+ * @param {DocsPipelineOptions} options - The project, roots, compiler options, plugins, generator registrations, and behavior switches for the run.
+ * @class DocsPipeline
+ * @example
+ * ```ts
+ * const pipeline = new DocsPipeline({
+ *   project: { name: "acme", version: "1.0.0" },
+ *   rootNames: ["src"],
+ * });
+ * const { store, doclets } = await pipeline.run();
+ * ```
  */
 export class DocsPipeline {
   private readonly options: DocsPipelineOptions;
@@ -139,6 +168,44 @@ export class DocsPipeline {
     this.options = options;
   }
 
+  /**
+   * @description Runs the documentation pipeline for the configured roots.
+   * @summary Collects and type-checks the source files, then assembles one ordered plugin list and
+   * drives every lifecycle hook. Ordering is by ascending `order`:
+   * - `100` {@link CategoryPlugin}
+   * - generator registrations at their own `order` (built-in component `200`, Storybook `300`)
+   * - `400` {@link ImportTypePlugin}
+   * - `500` {@link LoadPlugin}
+   * - `10000` plus each extra `plugins` entry's index
+   *
+   * When {@link DocsPipelineOptions.generatorPlugins} is `undefined`, the built-in
+   * {@link DEFAULT_GENERATOR_REGISTRATIONS} are used; an empty array disables generator plugins.
+   * `beforeParse` runs per source, `newDoclet` per emitted doclet, and `afterParse` once over the
+   * whole project. Any error diagnostic aborts with a {@link DocsBuildError}.
+   * @returns {Promise<DocsPipelineResult>} The filled store, emitted doclets, diagnostics, program, and TypeScript plugin.
+   * @throws {DocsBuildError} When sources are missing, none match, syntactic diagnostics report errors, or a plugin emits an error diagnostic.
+   * @mermaid
+   * sequenceDiagram
+   *   autonumber
+   *   %%{init: {"theme":"base","themeVariables":{"primaryColor":"#e8eefc","primaryTextColor":"#1f2a44","primaryBorderColor":"#8aa4d6","lineColor":"#8aa4d6","actorBkg":"#e8eefc","actorBorder":"#8aa4d6","actorTextColor":"#1f2a44","activationBkgColor":"#dbe6fb","activationBorderColor":"#8aa4d6"}}}%%
+   *   participant Caller
+   *   participant Pipeline as DocsPipeline
+   *   participant Gen as instantiateGeneratorPlugins
+   *   participant Plugins as Ordered plugins
+   *   Caller->>Pipeline: run()
+   *   activate Pipeline
+   *   Pipeline->>Pipeline: collect files, create Program
+   *   Pipeline->>Gen: generatorPlugins ?? defaults
+   *   activate Gen
+   *   Gen-->>Pipeline: OrderedDocsPlugin[]
+   *   deactivate Gen
+   *   Pipeline->>Plugins: sort by order
+   *   activate Plugins
+   *   Plugins-->>Pipeline: beforeParse / newDoclet / afterParse
+   *   deactivate Plugins
+   *   Pipeline-->>Caller: DocsPipelineResult
+   *   deactivate Pipeline
+   */
   async run(): Promise<DocsPipelineResult> {
     const diagnostics = new DocsDiagnostics();
     const store = new Store();
@@ -183,22 +250,35 @@ export class DocsPipeline {
       ? [...this.options.allowedRoots]
       : [commonDirectory(files)];
 
-    const plugins: DecafDocsPlugin[] = [
-      new CategoryPlugin(resolveTags),
-      new ComponentPlugin({ store, extractors, resolveTags }),
-      new StorybookPlugin({
-        store,
-        resolveTags,
-        allowedRoots,
-        storybookUrl: this.options.storybookUrl,
-        allowedOrigins: this.options.storybookOrigins,
-      }),
-      new ImportTypePlugin({
+    const generatorContext = createDocsGeneratorContext({
+      project: this.options.project,
+      store,
+      resolveTags,
+      componentExtractors: extractors,
+      allowedRoots,
+      storybookUrl: this.options.storybookUrl,
+      storybookAllowedOrigins: this.options.storybookOrigins,
+    });
+    const generatorPlugins = instantiateGeneratorPlugins(
+      this.options.generatorPlugins ?? DEFAULT_GENERATOR_REGISTRATIONS,
+      generatorContext
+    );
+    const orderedPlugins: OrderedDocsPlugin[] = [
+      { order: 100, plugin: new CategoryPlugin(resolveTags) },
+      { order: 400, plugin: new ImportTypePlugin({
         mode: typeMode === "betterdocs" ? "compat" : "native",
-      }),
-      new LoadPlugin({ allowedRoots, resolveTags }),
-      ...(this.options.plugins ?? []),
+      }) },
+      { order: 500, plugin: new LoadPlugin({ allowedRoots, resolveTags }) },
+      ...generatorPlugins,
+      ...(this.options.plugins ?? []).map((plugin, index) => ({
+        order: 10000 + index,
+        plugin,
+      })),
     ];
+    orderedPlugins.sort((left, right) => left.order - right.order);
+    const plugins: DecafDocsPlugin[] = orderedPlugins.map(
+      (entry) => entry.plugin
+    );
 
     const contexts: DocsSourceContext[] = files.map((filename) => {
       const sourceFile =

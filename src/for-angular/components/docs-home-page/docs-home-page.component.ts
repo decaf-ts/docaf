@@ -1,6 +1,7 @@
 import { Component } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsPageBase } from "../docs-page-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the documentation home page from its layout blocks.
@@ -16,6 +17,7 @@ import { DocsPageBase } from "../docs-page-base";
   selector: "docs-home-page",
   standalone: true,
   imports: [
+    DocsSlot,
     ComponentRendererComponent
   ],
   templateUrl: "./docs-home-page.component.html",

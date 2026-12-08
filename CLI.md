@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- Node.js >= 20 and npm >= 10
+- Node.js `^20.19.0 || ^22.12.0 || >=24.0.0` (the Angular CLI 21 toolchain range) and npm >= 10
 - `@decaf-ts/docaf` installed in the project (provides the `docaf` binary and the `cli-module`)
 - Optional: `@decaf-ts/cli` installed globally or in the project (it discovers the `cli-module` and exposes the same commands as `decaf docs`)
 - A `tsconfig.json` for the documented sources
@@ -29,17 +29,23 @@ decaf docs build
 
 ### JSDoc `-t` compatibility
 
-The CLI itself never reads a configuration file. For migration, the package root also ships
-a `publish.js` shim:
+The CLI itself never reads a configuration file. For migration, the package also ships a
+CommonJS JSDoc template at `jsdoc/`:
 
 ```bash
-npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf
+npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf/jsdoc
 ```
 
-The shim reads the existing jsdoc config, maps `source`, `opts`, and
-`templates["better-docs"]` onto the options below, and runs the equivalent of
-`docaf build`. JSDoc doclets are ignored; `docaf build` / `decaf docs build` remain the
-canonical path.
+That path delegates to `docaf build`, which uses the Angular CLI 21 toolchain, so it requires
+Node.js `^20.19.0 || ^22.12.0 || >=24.0.0`. The package-root alias
+`-t ./node_modules/@decaf-ts/docaf` works on the same range, where `require()` can load the ESM
+parcel.
+
+`jsdoc/publish.js` is a thin loader; the shim logic lives in TypeScript under `src/jsdoc` and
+`build-scripts` compiles it into `lib/cjs/jsdoc` at build time. The shim reads the existing
+jsdoc config, maps `source`, `opts`, and `templates["better-docs"]` onto the options below, and
+runs the equivalent of `docaf build`. JSDoc doclets are ignored; `docaf build` /
+`decaf docs build` remain the canonical path.
 
 ### Options
 
@@ -62,6 +68,8 @@ All three subcommands accept the same source and target options.
 | `--routing <strategy>` | `hash` | routing strategy (only `hash` is supported) |
 | `--targets <list>` | all targets | `build` only: restrict the build to these renderers |
 | `--plugins <names...>` | built-in set | TDS-compatible plugin names (compatibility only) |
+| `--plugin <spec>` | none | Explicit plugin allowlist entry: an npm package spec or a path; repeat the flag to allow more than one plugin. Extends the project `docaf.plugins` list; prefix with `!` to disable a default plugin. docaf never scans `node_modules` |
+| `--plugin-config <json>` | none | JSON props/settings object passed to every plugin `setup` |
 | `--extractors <names...>` | `angular` | component extractors |
 | `--theme <name>` | docs stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
@@ -206,8 +214,91 @@ recommendation.
 - Target configuration: `production` or `development`
 
 `--plugins`, `--theme`, and `--layout` are accepted with a compatibility warning and use the
-built-in behavior. Unknown plugin or extractor names are rejected. The `@story` plugin is
-part of the built-in pipeline and has no separate `--plugins` name.
+built-in behavior. Unknown plugin or extractor names are rejected. `--plugins` keeps its
+TDS-compatibility meaning and does not select plugin packages; the `@story`/`@component`
+generators are ordinary allowlisted plugins (see [Bundled generator plugins](#bundled-generator-plugins)).
+
+`--plugin` is the explicit plugin allowlist: it takes an npm package spec or a filesystem path,
+is repeatable, and extends the project `docaf.plugins` array. docaf loads only allowlisted
+packages — it never scans `node_modules` or auto-discovers plugins. Prefix an entry with `!` to
+remove that spec from the resolved allowlist, which is how a default-on plugin is disabled
+individually. `--plugin-config` supplies a JSON props/settings object to every plugin `setup`.
+Each plugin must declare `decaf.plugin` in its `package.json`, and its `plugins.json` catalog
+entry is written to the snapshot directory (see [docaf extras](./workdocs/6b-DocafExtras.md)).
+
+### Plugin packages
+
+docaf plugins are installable npm packages that customize the generated site through the
+Decaf plugin API (`decaf.plugin`, `apiVersion` 2). The full authoring guide is
+[PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md); the commands are:
+
+```bash
+docaf plugin create <id> [--dir <path>] [--package-name <name>] [--title <text>]
+                         [--capabilities <names...>] [--allowlist] [--force]
+docaf plugin list [--plugin <spec>...] [--json]
+```
+
+- `plugin create` scaffolds an installable package with a `decaf.plugin` manifest, peer
+  dependencies aligned to this docaf host, and example panel, page, theme, locale, and
+  generator contributions. It only writes files and prints next steps; it never installs or
+  builds. `--allowlist` appends the package to `docaf.plugins` in the project `package.json`.
+- `plugin list` prints the effective allowlist (the default bundled plugins, then project
+  `docaf.plugins`, then any `--plugin` entries) with each package's resolved id, version, API
+  version, capabilities, and entry. It resolves only listed entries and never scans
+  `node_modules`, loads an entry, writes a catalog, or enables a plugin.
+
+The allowlist itself is described under [`--plugin`](#options): an installed but unlisted
+package is ignored, and removing a package from the allowlist (or dropping its `--plugin`
+flag) disables it on the next build.
+
+### Bundled generator plugins
+
+docaf ships two optional generator plugins that are **enabled by default** so an upgrade keeps
+the `@component` and `@story` behaviour:
+
+| Package | Plugin id | Generator phase | Effect |
+| --- | --- | --- | --- |
+| `@decaf-ts/docaf-plugin-component` | `docaf-component` | `new-doclet` | Extracts `@component` classes into component, property, and event records |
+| `@decaf-ts/docaf-plugin-storybook` | `docaf-storybook` | `new-doclet` | Resolves `@story`/`@story-iframe` tags into Storybook previews |
+
+They are ordinary `decaf.plugin` packages that contribute an E3 `generator`; there is no
+separate generator mechanism. They are prepended to the effective allowlist (before the project
+`docaf.plugins` and `--plugin` entries) and load through that same explicit allowlist. Disable
+either one independently with a negated allowlist entry, e.g. in `package.json`:
+
+```json
+{ "docaf": { "plugins": ["!@decaf-ts/docaf-plugin-storybook"] } }
+```
+
+or on the command line:
+
+```bash
+docaf build ... --plugin '!@decaf-ts/docaf-plugin-storybook'
+```
+
+Disabling one plugin removes only its contribution (component extraction stays without the
+story preview, or vice versa). Disabling both restores the pre-plugin extraction, and, when no
+other plugins are allowlisted, no `plugins.json` catalog is written.
+
+### Plugin workflow
+
+```bash
+# scaffold inside the project (writes ./plugins/acme-panel and adds it to docaf.plugins)
+docaf plugin create acme-panel --title "Acme Panel" --allowlist
+
+# install so the package resolves from node_modules
+npm install ./plugins/acme-panel
+
+# build; the allowlist entry from the scaffold is used automatically
+docaf build --tsconfig ./tsconfig.json --include "src/**/*.ts" --renderer angular --output ./docs
+```
+
+A plugin declares peer dependencies on `@angular/core` and `@decaf-ts/ui-decorators` (plus
+`@decaf-ts/integrations` when it imports the SDK). When a declared peer range excludes the
+version bundled with docaf, the build fails before loading the plugin with a
+`DOCAF_PLUGIN_PEER_MISMATCH` diagnostic naming the plugin, the peer package, the declared
+range, and the installed version. Unsupported plugin API versions fail with
+`DOCAF_PLUGIN_MANIFEST_INVALID` naming `apiVersion`.
 
 ## Caching
 
@@ -242,6 +333,21 @@ selection codes:
 - `DOCAF_SNAPSHOT_MUTATED` — a renderer modified the published snapshot
 - `DOCAF_PACKAGE_ROOT` — the docaf package root could not be located; install it or set
   `DOCAF_PACKAGE_ROOT`
+
+Plugin codes (see [`PLUGIN-AUTHORING.md`](./PLUGIN-AUTHORING.md)):
+
+- `DOCAF_PLUGIN_PEER_MISMATCH` — a plugin's declared `@angular/core` or
+  `@decaf-ts/ui-decorators` peer range excludes the version bundled with docaf
+- `DOCAF_PLUGIN_MANIFEST_INVALID` — missing/invalid `decaf.plugin` manifest or unsupported
+  `apiVersion`
+- `DOCAF_PLUGIN_ENTRY_MISSING` / `DOCAF_PLUGIN_ENTRY_INVALID` — the plugin entry is missing or
+  escapes its package
+- `DOCAF_PLUGIN_PACKAGE_NOT_FOUND` / `DOCAF_PLUGIN_SPEC_INVALID` — an allowlist entry is not
+  installed or is not a valid package name/path
+- `DOCAF_PLUGIN_GENERATOR_HANDLER_MISSING` — a plugin registers a `generator` contribution whose
+  `handler` is not an exported, constructable class in its entry module
+- `DOCAF_PLUGIN_SCAFFOLD_*` — `docaf plugin create` rejected the id/capabilities or the target
+  directory is not empty
 
 Extraction and publication codes:
 

@@ -6,7 +6,7 @@ without changing its sources.
 
 #### Requirements
 
-- Node.js >= 20 and npm >= 10.
+- Node.js `^20.19.0 || ^22.12.0 || >=24.0.0` (the Angular CLI 21 toolchain range) and npm >= 10.
 - `@decaf-ts/docaf`, installed **in the project**. It ships a direct `docaf` binary and is
   also discovered as a `cli-module` when `@decaf-ts/cli` is installed. Use `docaf build ...`
   directly, or install `@decaf-ts/cli` and use `decaf docs build ...`. No `npm link` is

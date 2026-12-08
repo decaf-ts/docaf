@@ -3,6 +3,7 @@ import { RouterLink } from "@angular/router";
 import { DocsCodeComponent } from "../docs-code/docs-code.component";
 import { asSource } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the source location of a documented symbol.
@@ -19,6 +20,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-source",
   standalone: true,
   imports: [
+    DocsSlot,
     RouterLink,
     DocsCodeComponent
   ],

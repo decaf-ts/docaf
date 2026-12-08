@@ -3,6 +3,7 @@ import path from "node:path";
 import ts from "typescript";
 import { DocsBuildError } from "../generator/diagnostics";
 import { resolveDocafPackageRoot } from "../package-root";
+import { mergePluginAllowlist } from "../plugins/defaults";
 import { stableHash, stableStringify } from "../snapshot/canonical";
 import { resolveTutorialDefinitions } from "./tutorials";
 import type {
@@ -81,6 +82,12 @@ function asList(value: string | string[] | undefined): string[] | undefined {
     .flatMap((entry) => entry.split(/[,\s]+/))
     .map((entry) => entry.trim())
     .filter(Boolean);
+}
+
+function asPluginList(value: string | string[] | undefined): string[] {
+  if (value === undefined) return [];
+  const entries = Array.isArray(value) ? value : [value];
+  return entries.map((entry) => entry.trim()).filter(Boolean);
 }
 
 function assertNonEmpty(
@@ -171,6 +178,78 @@ function readPackageManifest(
   } catch {
     return {};
   }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * @description Reads the explicit docaf plugin allowlist from a project's `package.json`.
+ * @summary Parses `<root>/package.json` and returns the trimmed entries of its `docaf.plugins`
+ * array, in declaration order. A missing or unreadable manifest, a non-object `docaf` section, or
+ * an absent `plugins` key yields an empty list. A `plugins` value that is not an array, or an entry
+ * that is not a non-empty string, throws a `DocsBuildError` (`DOCAF_PLUGIN_PROJECT_LIST_INVALID`).
+ * docaf never scans `node_modules`, so only the returned, explicitly listed specs are considered.
+ * @function readProjectPluginAllowlist
+ * @param {string} root - Project root containing the `package.json` to read.
+ * @returns {string[]} The trimmed allowlist entries; empty when the project declares none.
+ * @throws {DocsBuildError} When `docaf.plugins` is not an array or an entry is not a non-empty string.
+ * @memberOf module:docaf.cli
+ */
+export function readProjectPluginAllowlist(root: string): string[] {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(
+      fs.readFileSync(path.join(root, "package.json"), "utf8")
+    );
+  } catch {
+    return [];
+  }
+  if (!isPlainObject(manifest)) return [];
+  const docaf = manifest.docaf;
+  if (!isPlainObject(docaf) || typeof docaf.plugins === "undefined") return [];
+  if (!Array.isArray(docaf.plugins)) {
+    throw configError(
+      "DOCAF_PLUGIN_PROJECT_LIST_INVALID",
+      'Project plugin allowlist must be an array in package.json "docaf.plugins".'
+    );
+  }
+  return docaf.plugins.map((entry, index) => {
+    if (typeof entry !== "string" || !entry.trim().length) {
+      throw configError(
+        "DOCAF_PLUGIN_PROJECT_LIST_INVALID",
+        `Project plugin allowlist entry docaf.plugins[${index}] must be a non-empty string.`
+      );
+    }
+    return entry.trim();
+  });
+}
+
+function parsePluginSettings(
+  value: string | Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  if (typeof value === "undefined") return undefined;
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch (error) {
+      throw configError(
+        "DOCAF_PLUGIN_CONFIG_INVALID",
+        `--plugin-config is not valid JSON: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+  if (!isPlainObject(parsed)) {
+    throw configError(
+      "DOCAF_PLUGIN_CONFIG_INVALID",
+      "--plugin-config must be a JSON object."
+    );
+  }
+  return parsed;
 }
 
 function inferProject(
@@ -396,6 +475,15 @@ export function resolveDocsConfig(
   ) ?? "snapshot.json";
   const tutorials = resolveTutorialDefinitions(options.tutorials, root);
 
+  const projectPlugins = readProjectPluginAllowlist(root);
+  const cliPlugins = asPluginList(options.plugin);
+  const allowlist = mergePluginAllowlist(projectPlugins, cliPlugins);
+  const pluginSettings = parsePluginSettings(options.pluginConfig);
+  if (pluginSettings && !allowlist.length) {
+    warnings.push("--plugin-config was provided without any --plugin entries or docaf.plugins list; it has no effect.");
+  }
+  const pluginsPath = path.join(snapshotDirectory, "plugins.json");
+
   return {
     root,
     packageRoot: resolveDocafPackageRoot(root),
@@ -422,7 +510,17 @@ export function resolveDocsConfig(
       snapshotDirectory,
       snapshotPath: path.join(snapshotDirectory, snapshotFile),
       manifestPath: path.join(snapshotDirectory, "build-cache.json"),
+      pluginsPath,
     },
+    ...(allowlist.length
+      ? {
+          plugins: {
+            allowlist,
+            ...(pluginSettings ? { settings: pluginSettings } : {}),
+            catalogPath: pluginsPath,
+          },
+        }
+      : {}),
     targets: [resolveTarget(options, root)],
     warnings,
   };
@@ -497,6 +595,12 @@ export function configFingerprint(config: ResolvedDocsConfig): string {
       tutorials: config.tutorials,
       storybook: config.storybook,
       customization: config.customization,
+      plugins: config.plugins
+        ? {
+            allowlist: config.plugins.allowlist,
+            settings: config.plugins.settings,
+          }
+        : undefined,
       targets: config.targets.map((target) => ({
         renderer: target.renderer,
         routing: target.routing,

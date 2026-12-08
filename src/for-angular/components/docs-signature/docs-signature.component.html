@@ -6,10 +6,14 @@
     <p class="docs-signature-description">{{ description }}</p>
   }
   @if (parameters.length) {
-    <docs-parameters [items]="parameters"></docs-parameters>
+    <ng-container *docsSlot="docSlot('docs.parameters')">
+      <docs-parameters [items]="parameters"></docs-parameters>
+    </ng-container>
   }
   @if (returns.length) {
-    <docs-returns [items]="returns"></docs-returns>
+    <ng-container *docsSlot="docSlot('docs.returns')">
+      <docs-returns [items]="returns"></docs-returns>
+    </ng-container>
   }
   @if (!signatureText && blocks.length) {
     <docs-children [blocks]="blocks" />

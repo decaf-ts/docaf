@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "id": "docs-plugin-v1",
+  "version": "1.0.0",
+  "description": "Frozen docs slot vocabulary for the docaf plugin host. Transcribed from the approved docaf plugin-architecture plan section 4.2 (slot table) and 4.3 (panel model). D2/D3 implement the DocsSlotComponent/DocsPluginRegistry against these names; the zero-plugin DOM baseline references this fixture by id/version.",
+  "source": {
+    "plan": "SAA-2983 docaf-plugin-architecture-plan",
+    "planRevision": "d5af7a9b-0dfe-483e-947c-6302d9c1c1fc",
+    "contextManifestRevision": "186fdc84-5097-4f03-8504-35a78cf6e6fe",
+    "sections": ["4.2 Docs slot vocabulary (proposed, versioned docs-plugin-v1)", "4.3 Panel model and built-in defaults"]
+  },
+  "defaultPanelPluginId": "@decaf-ts/docaf",
+  "slotNamespace": "docs.",
+  "slots": [
+    {
+      "slot": "docs.layout.site",
+      "surface": "DocsSiteLayout",
+      "semanticTag": "docs.layout.site",
+      "defaultPanel": "docaf default site layout"
+    },
+    {
+      "slot": "docs.layout.body",
+      "surface": "DocsBodyLayout",
+      "semanticTag": "docs.layout.body",
+      "defaultPanel": "docaf default body layout"
+    },
+    {
+      "slot": "docs.header",
+      "surface": "DocsHeaderView",
+      "semanticTag": "docs.header",
+      "defaultPanel": "docaf header"
+    },
+    {
+      "slot": "docs.footer",
+      "surface": "DocsFooterView",
+      "semanticTag": "docs.footer",
+      "defaultPanel": "docaf footer"
+    },
+    {
+      "slot": "docs.sidebar",
+      "surface": "DocsNavigationView, docs-sidebar, docs-nav-tree",
+      "semanticTag": "docs-sidebar, docs-nav-tree",
+      "defaultPanel": "docaf navigation"
+    },
+    {
+      "slot": "docs.search",
+      "surface": "DocsSearchView",
+      "semanticTag": "docs.search",
+      "defaultPanel": "docaf search"
+    },
+    {
+      "slot": "docs.toc",
+      "surface": "DocsTableOfContentsView",
+      "semanticTag": "docs.toc",
+      "defaultPanel": "docaf TOC"
+    },
+    {
+      "slot": "docs.breadcrumbs",
+      "surface": "DocsBreadcrumbsView",
+      "semanticTag": "docs.breadcrumbs",
+      "defaultPanel": "docaf breadcrumbs"
+    },
+    {
+      "slot": "docs.symbol",
+      "surface": "DocsSymbolView",
+      "semanticTag": "docs.symbol",
+      "defaultPanel": "docaf symbol"
+    },
+    {
+      "slot": "docs.signature",
+      "surface": "DocsSignatureView",
+      "semanticTag": "docs.signature",
+      "defaultPanel": "docaf signature"
+    },
+    {
+      "slot": "docs.parameters",
+      "surface": "docs-parameters",
+      "semanticTag": "docs.parameters",
+      "defaultPanel": "docaf parameters"
+    },
+    {
+      "slot": "docs.returns",
+      "surface": "docs-returns",
+      "semanticTag": "docs.returns",
+      "defaultPanel": "docaf returns"
+    },
+    {
+      "slot": "docs.members",
+      "surface": "DocsMembersView",
+      "semanticTag": "docs.members",
+      "defaultPanel": "docaf members"
+    },
+    {
+      "slot": "docs.examples",
+      "surface": "DocsExamplesView",
+      "semanticTag": "docs.examples",
+      "defaultPanel": "docaf examples"
+    },
+    {
+      "slot": "docs.code",
+      "surface": "docs-code",
+      "semanticTag": "docs.code",
+      "defaultPanel": "docaf code"
+    },
+    {
+      "slot": "docs.component",
+      "surface": "DocsComponentView",
+      "semanticTag": "docs.component",
+      "defaultPanel": "docaf component metadata"
+    },
+    {
+      "slot": "docs.preview",
+      "surface": "DocsPreviewView",
+      "semanticTag": "docs.preview",
+      "defaultPanel": "docaf native preview"
+    },
+    {
+      "slot": "docs.storybook",
+      "surface": "DocsStorybookView",
+      "semanticTag": "docs.storybook",
+      "defaultPanel": "docaf Storybook"
+    },
+    {
+      "slot": "docs.source",
+      "surface": "DocsSourceView",
+      "semanticTag": "docs.source",
+      "defaultPanel": "docaf source"
+    },
+    {
+      "slot": "docs.tutorial",
+      "surface": "DocsTutorialView",
+      "semanticTag": "docs.tutorial",
+      "defaultPanel": "docaf tutorial"
+    },
+    {
+      "slot": "docs.sections",
+      "surface": "DocsPageSectionsView",
+      "semanticTag": "docs.sections",
+      "defaultPanel": "docaf sections"
+    },
+    {
+      "slot": "docs.related",
+      "surface": "DocsRelatedSymbolsView",
+      "semanticTag": "docs.related",
+      "defaultPanel": "docaf related"
+    }
+  ],
+  "pageKindSlots": [
+    {
+      "slot": "docs.page.class",
+      "surface": "DocsClassLayout",
+      "defaultPanel": "docaf page layout"
+    },
+    {
+      "slot": "docs.page.component",
+      "surface": "DocsComponentLayout",
+      "defaultPanel": "docaf page layout"
+    },
+    {
+      "slot": "docs.page.tutorial",
+      "surface": "DocsTutorialLayout",
+      "defaultPanel": "docaf page layout"
+    },
+    {
+      "slot": "docs.page.source",
+      "surface": "DocsSourceLayout",
+      "defaultPanel": "docaf page layout"
+    },
+    {
+      "slot": "docs.page.home",
+      "surface": "DocsHomeLayout",
+      "defaultPanel": "docaf page layout"
+    },
+    {
+      "slot": "docs.page.generic",
+      "surface": "DocsGenericPageLayout",
+      "defaultPanel": "docaf page layout"
+    }
+  ],
+  "leafSlots": {
+    "note": "Leaf slots reuse the existing semantic tag as the slot key; a page may address them directly instead of a layout slot.",
+    "examples": [
+      "docs.text",
+      "docs.heading",
+      "docs.link",
+      "docs.brand",
+      "docs.markdown",
+      "docs.signature.name"
+    ]
+  },
+  "panelModel": {
+    "ordering": ["order", "weight", "id"],
+    "layoutFields": ["width", "layer", "z", "position"],
+    "replacement": "E1 replaces a named built-in panel in the same slot (replaces/replacesId), shipped in the shared contract.",
+    "scoping": "E2 scope { routes, kinds, tags } targets panels; page-kind slots + scope cover per-kind/per-route/per-symbol targeting.",
+    "propsContext": {
+      "fields": ["route", "pageUid", "pageKind", "slot"],
+      "note": "Panels receive a documented props.context object so they can decide what to render without a new API field."
+    },
+    "componentFormats": [
+      "Angular standalone component",
+      "Decaf decorated model"
+    ]
+  }
+}

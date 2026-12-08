@@ -1,14 +1,20 @@
 <a class="docs-skip-link" href="#docs-main-content">Skip to content</a>
 <div class="docs-site-layout">
   @if (headerBlock) {
-    <ngx-decaf-component-renderer [tag]="headerBlock.tag" [globals]="headerBlock"></ngx-decaf-component-renderer>
+    <ng-container *docsSlot="docSlot('docs.header', headerBlock)">
+      <ngx-decaf-component-renderer [tag]="headerBlock.tag" [globals]="headerBlock"></ngx-decaf-component-renderer>
+    </ng-container>
   }
   <main id="docs-main-content" class="docs-site-main" docsMermaid>
     @if (bodyBlock) {
-      <ngx-decaf-component-renderer [tag]="bodyBlock.tag" [globals]="bodyBlock"></ngx-decaf-component-renderer>
+      <ng-container *docsSlot="docSlot('docs.layout.body', bodyBlock)">
+        <ngx-decaf-component-renderer [tag]="bodyBlock.tag" [globals]="bodyBlock"></ngx-decaf-component-renderer>
+      </ng-container>
     }
   </main>
   @if (footerBlock) {
-    <ngx-decaf-component-renderer [tag]="footerBlock.tag" [globals]="footerBlock"></ngx-decaf-component-renderer>
+    <ng-container *docsSlot="docSlot('docs.footer', footerBlock)">
+      <ngx-decaf-component-renderer [tag]="footerBlock.tag" [globals]="footerBlock"></ngx-decaf-component-renderer>
+    </ng-container>
   }
 </div>

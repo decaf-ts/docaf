@@ -10,6 +10,8 @@
     </p>
   }
   @if (source.code) {
-    <docs-code [code]="source.code" [language]="'ts'" [lineNumbers]="true"></docs-code>
+    <ng-container *docsSlot="docSlot('docs.code')">
+      <docs-code [code]="source.code" [language]="'ts'" [lineNumbers]="true"></docs-code>
+    </ng-container>
   }
 </section>

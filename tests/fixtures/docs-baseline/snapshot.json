@@ -1,0 +1,2044 @@
+{
+  "build": {
+    "id": "d0-zero-plugin",
+    "sourceRevision": "d0-baseline"
+  },
+  "project": {
+    "name": "@fixture/vertical-slice",
+    "version": "1.0.0"
+  },
+  "schemaVersion": 1,
+  "tables": {
+    "componentEvents": [
+      {
+        "componentUid": "component:angular:widget.component.ts#DocWidgetComponent",
+        "description": "Emitted when the label changes.",
+        "name": "changed",
+        "payloadTypeText": "{ value: string; }",
+        "typeText": "EventEmitter<{ value: string; }>",
+        "uid": "component-event:component:angular:widget.component.ts#DocWidgetComponent:changed"
+      }
+    ],
+    "componentPreviews": [
+      {
+        "componentUid": "component:angular:widget.component.ts#DocWidgetComponent",
+        "controls": [
+          "count",
+          "label"
+        ],
+        "entry": "component:angular:widget.component.ts#DocWidgetComponent",
+        "framework": "angular",
+        "inputDefaults": {},
+        "kind": "native",
+        "name": "Default widget",
+        "sourceFile": "widget.component.ts",
+        "uid": "component-preview:component:angular:widget.component.ts#DocWidgetComponent:Default widget"
+      }
+    ],
+    "componentProperties": [
+      {
+        "alias": "itemCount",
+        "componentUid": "component:angular:widget.component.ts#DocWidgetComponent",
+        "description": "Item count.",
+        "kind": "input",
+        "name": "count",
+        "optional": false,
+        "required": true,
+        "typeText": "number",
+        "uid": "component-property:component:angular:widget.component.ts#DocWidgetComponent:count"
+      },
+      {
+        "componentUid": "component:angular:widget.component.ts#DocWidgetComponent",
+        "defaultValue": "\"hello\"",
+        "description": "Visible label.",
+        "kind": "input",
+        "name": "label",
+        "optional": true,
+        "required": false,
+        "typeText": "string",
+        "uid": "component-property:component:angular:widget.component.ts#DocWidgetComponent:label"
+      }
+    ],
+    "components": [
+      {
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "eventUids": [
+          "component-event:component:angular:widget.component.ts#DocWidgetComponent:changed"
+        ],
+        "exportName": "DocWidgetComponent",
+        "framework": "angular",
+        "name": "DocWidgetComponent",
+        "previewUids": [
+          "component-preview:component:angular:widget.component.ts#DocWidgetComponent:Default widget"
+        ],
+        "propertyUids": [
+          "component-property:component:angular:widget.component.ts#DocWidgetComponent:label",
+          "component-property:component:angular:widget.component.ts#DocWidgetComponent:count"
+        ],
+        "selector": "doc-widget",
+        "sourceFile": "widget.component.ts",
+        "standalone": true,
+        "uid": "component:angular:widget.component.ts#DocWidgetComponent"
+      }
+    ],
+    "doclets": [
+      {
+        "abstract": false,
+        "async": false,
+        "augments": [],
+        "category": "Adapters",
+        "classdesc": "Adapter configuration.\n# Adapter configuration\n\nLoaded from `@load` during extraction.\n\n```mermaid\ngraph TD\n  Config[Adapter configuration] --> Adapter[Runtime adapter]\n  Adapter --> Store[(Store)]\n```\n",
+        "deprecated": false,
+        "description": "Adapter configuration.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "interface",
+        "linkId": "link:doclet:@fixture/vertical-slice:AdapterConfig:self:@fixture/vertical-slice.AdapterConfig",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.AdapterConfig",
+        "metadata": {
+          "exportName": "AdapterConfig",
+          "load": "# Adapter configuration\n\nLoaded from `@load` during extraction.\n\n```mermaid\ngraph TD\n  Config[Adapter configuration] --> Adapter[Runtime adapter]\n  Adapter --> Store[(Store)]\n```\n"
+        },
+        "mixes": [],
+        "name": "AdapterConfig",
+        "order": 2,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "global",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:38:1",
+        "subCategory": "Configuration",
+        "summary": "Adapter configuration.",
+        "tagIds": [
+          "tag:doclet:@fixture/vertical-slice:AdapterConfig:load:0",
+          "tag:doclet:@fixture/vertical-slice:AdapterConfig:category:1",
+          "tag:doclet:@fixture/vertical-slice:AdapterConfig:subcategory:2"
+        ],
+        "tutorialIds": [],
+        "typeIds": [],
+        "uid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "name",
+        "async": false,
+        "augments": [],
+        "description": "Optional adapter name.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "member",
+        "linkId": "link:doclet:@fixture/vertical-slice:AdapterConfig:member:@fixture/vertical-slice.AdapterConfig.name",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.AdapterConfig.name",
+        "memberof": "@fixture/vertical-slice.AdapterConfig",
+        "memberofUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "metadata": {
+          "exportName": "AdapterConfig",
+          "optional": "true"
+        },
+        "mixes": [],
+        "name": "name",
+        "order": 1,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:42:3",
+        "summary": "Optional adapter name.",
+        "tagIds": [],
+        "tutorialIds": [],
+        "type": "string",
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:AdapterConfig#name:1:type:0"
+        ],
+        "uid": "doclet:@fixture/vertical-slice:AdapterConfig#name:1",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "retries",
+        "async": false,
+        "augments": [],
+        "description": "Number of retries.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "member",
+        "linkId": "link:doclet:@fixture/vertical-slice:AdapterConfig:member:@fixture/vertical-slice.AdapterConfig.retries",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.AdapterConfig.retries",
+        "memberof": "@fixture/vertical-slice.AdapterConfig",
+        "memberofUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "metadata": {
+          "exportName": "AdapterConfig"
+        },
+        "mixes": [],
+        "name": "retries",
+        "order": 0,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:40:3",
+        "summary": "Number of retries.",
+        "tagIds": [],
+        "tutorialIds": [],
+        "type": "number",
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:AdapterConfig#retries:0:type:0"
+        ],
+        "uid": "doclet:@fixture/vertical-slice:AdapterConfig#retries:0",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "async": false,
+        "augments": [],
+        "category": "Adapters",
+        "classdesc": "Base adapter contract.",
+        "deprecated": false,
+        "description": "Base adapter contract.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "interface",
+        "linkId": "link:doclet:@fixture/vertical-slice:BaseAdapter:self:@fixture/vertical-slice.BaseAdapter",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.BaseAdapter",
+        "metadata": {
+          "exportName": "BaseAdapter"
+        },
+        "mixes": [],
+        "name": "BaseAdapter",
+        "order": 0,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "global",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:6:1",
+        "subCategory": "Contracts",
+        "summary": "Base adapter contract.",
+        "tagIds": [
+          "tag:doclet:@fixture/vertical-slice:BaseAdapter:category:0",
+          "tag:doclet:@fixture/vertical-slice:BaseAdapter:subcategory:1"
+        ],
+        "tutorialIds": [],
+        "typeIds": [],
+        "uid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "async": false,
+        "augments": [],
+        "category": "Components",
+        "classdesc": "Documented fixture component.",
+        "componentId": "component:angular:widget.component.ts#DocWidgetComponent",
+        "deprecated": false,
+        "description": "Documented fixture component.",
+        "exampleIds": [
+          "example:doclet:@fixture/vertical-slice:DocWidgetComponent:0"
+        ],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "class",
+        "linkId": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:self:@fixture/vertical-slice.DocWidgetComponent",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.DocWidgetComponent",
+        "metadata": {
+          "component": "true",
+          "componentFramework": "angular",
+          "decorators": "Component({ selector: \"doc-widget\", standalone: true })",
+          "exportName": "DocWidgetComponent"
+        },
+        "mixes": [],
+        "name": "DocWidgetComponent",
+        "order": 0,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "global",
+        "see": [],
+        "signatureIds": [
+          "signature:doclet:@fixture/vertical-slice:DocWidgetComponent:0"
+        ],
+        "sourceId": "source:@fixture/vertical-slice:widget.component.ts:17:1",
+        "subCategory": "Widgets",
+        "summary": "Documented fixture component.",
+        "tagIds": [
+          "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:category:0",
+          "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:subcategory:1",
+          "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:component:2",
+          "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:example:3"
+        ],
+        "tutorialIds": [],
+        "typeIds": [],
+        "uid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "changed",
+        "async": false,
+        "augments": [],
+        "description": "Emitted when the label changes.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "member",
+        "linkId": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:member:@fixture/vertical-slice.DocWidgetComponent.changed",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.DocWidgetComponent.changed",
+        "memberof": "@fixture/vertical-slice.DocWidgetComponent",
+        "memberofUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "metadata": {
+          "decorators": "Output()",
+          "exportName": "DocWidgetComponent"
+        },
+        "mixes": [],
+        "name": "changed",
+        "order": 2,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:widget.component.ts:26:3",
+        "summary": "Emitted when the label changes.",
+        "tagIds": [],
+        "tutorialIds": [],
+        "type": "EventEmitter<{ value: string; }>",
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2:type:0"
+        ],
+        "uid": "doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "count",
+        "async": false,
+        "augments": [],
+        "description": "Item count.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "member",
+        "linkId": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:member:@fixture/vertical-slice.DocWidgetComponent.count",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.DocWidgetComponent.count",
+        "memberof": "@fixture/vertical-slice.DocWidgetComponent",
+        "memberofUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "metadata": {
+          "decorators": "Input({ alias: \"itemCount\", required: true })",
+          "exportName": "DocWidgetComponent"
+        },
+        "mixes": [],
+        "name": "count",
+        "order": 1,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:widget.component.ts:23:3",
+        "summary": "Item count.",
+        "tagIds": [],
+        "tutorialIds": [],
+        "type": "number",
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:DocWidgetComponent#count:1:type:0"
+        ],
+        "uid": "doclet:@fixture/vertical-slice:DocWidgetComponent#count:1",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "label",
+        "async": false,
+        "augments": [],
+        "description": "Visible label.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "member",
+        "linkId": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:member:@fixture/vertical-slice.DocWidgetComponent.label",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.DocWidgetComponent.label",
+        "memberof": "@fixture/vertical-slice.DocWidgetComponent",
+        "memberofUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "metadata": {
+          "decorators": "Input()",
+          "exportName": "DocWidgetComponent"
+        },
+        "mixes": [],
+        "name": "label",
+        "order": 0,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [],
+        "sourceId": "source:@fixture/vertical-slice:widget.component.ts:20:3",
+        "summary": "Visible label.",
+        "tagIds": [],
+        "tutorialIds": [],
+        "type": "string",
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:DocWidgetComponent#label:0:type:0"
+        ],
+        "uid": "doclet:@fixture/vertical-slice:DocWidgetComponent#label:0",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "async": false,
+        "augments": [],
+        "category": "Adapters",
+        "classdesc": "Memory persistence adapter.",
+        "deprecated": false,
+        "description": "Memory persistence adapter.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [
+          "BaseAdapter"
+        ],
+        "inherits": [],
+        "kind": "class",
+        "linkId": "link:doclet:@fixture/vertical-slice:RamAdapter:self:@fixture/vertical-slice.RamAdapter",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.RamAdapter",
+        "metadata": {
+          "exportName": "RamAdapter"
+        },
+        "mixes": [],
+        "name": "RamAdapter",
+        "order": 1,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [
+          "reference:doclet:@fixture/vertical-slice:RamAdapter:implements:BaseAdapter:0"
+        ],
+        "requires": [],
+        "scope": "global",
+        "see": [],
+        "signatureIds": [
+          "signature:doclet:@fixture/vertical-slice:RamAdapter:0"
+        ],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:15:1",
+        "subCategory": "Memory",
+        "summary": "Memory persistence adapter.",
+        "tagIds": [
+          "tag:doclet:@fixture/vertical-slice:RamAdapter:category:0",
+          "tag:doclet:@fixture/vertical-slice:RamAdapter:subcategory:1"
+        ],
+        "tutorialIds": [],
+        "typeIds": [],
+        "uid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "constructor",
+        "async": false,
+        "augments": [],
+        "description": "Creates a memory adapter.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "constructor",
+        "linkId": "link:doclet:@fixture/vertical-slice:RamAdapter:member:@fixture/vertical-slice.RamAdapter.constructor",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.RamAdapter.constructor",
+        "memberof": "@fixture/vertical-slice.RamAdapter",
+        "memberofUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "metadata": {
+          "exportName": "RamAdapter"
+        },
+        "mixes": [],
+        "name": "constructor",
+        "order": 0,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [
+          "signature:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:0"
+        ],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:22:3",
+        "summary": "Creates a memory adapter.",
+        "tagIds": [
+          "tag:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:param:0",
+          "tag:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:constructor:1"
+        ],
+        "tutorialIds": [],
+        "typeIds": [],
+        "uid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "anchor": "read",
+        "async": false,
+        "augments": [],
+        "description": "Reads a stored value.",
+        "exampleIds": [],
+        "fires": [],
+        "implements": [],
+        "inherits": [],
+        "kind": "function",
+        "linkId": "link:doclet:@fixture/vertical-slice:RamAdapter:member:@fixture/vertical-slice.RamAdapter.read",
+        "listens": [],
+        "longname": "@fixture/vertical-slice.RamAdapter.read",
+        "memberof": "@fixture/vertical-slice.RamAdapter",
+        "memberofUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "metadata": {
+          "exportName": "RamAdapter"
+        },
+        "mixes": [],
+        "name": "read",
+        "order": 1,
+        "overrides": [],
+        "package": "@fixture/vertical-slice",
+        "propertyIds": [],
+        "readonly": false,
+        "referenceIds": [],
+        "requires": [],
+        "scope": "instance",
+        "see": [],
+        "signatureIds": [
+          "signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0"
+        ],
+        "sourceId": "source:@fixture/vertical-slice:adapter.ts:27:3",
+        "summary": "Reads a stored value.",
+        "tagIds": [
+          "tag:doclet:@fixture/vertical-slice:RamAdapter#read:1:method:0",
+          "tag:doclet:@fixture/vertical-slice:RamAdapter#read:1:param:1",
+          "tag:doclet:@fixture/vertical-slice:RamAdapter#read:1:return:2"
+        ],
+        "tutorialIds": [],
+        "type": "unknown",
+        "typeIds": [],
+        "uid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "virtual": false
+      }
+    ],
+    "examples": [
+      {
+        "caption": "Default widget",
+        "code": "<app-widget [label]=\"'Hello'\" [itemCount]=\"3\"></app-widget>",
+        "escaped": false,
+        "index": 0,
+        "language": "ts",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "uid": "example:doclet:@fixture/vertical-slice:DocWidgetComponent:0"
+      }
+    ],
+    "layouts": [
+      {
+        "children": [],
+        "name": "docs.layout.class",
+        "order": 1,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Class",
+        "uid": "layout:docs.layout.class"
+      },
+      {
+        "children": [],
+        "name": "docs.layout.component",
+        "order": 2,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Component",
+        "uid": "layout:docs.layout.component"
+      },
+      {
+        "children": [],
+        "name": "docs.layout.home",
+        "order": 0,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Home",
+        "uid": "layout:docs.layout.home"
+      },
+      {
+        "children": [],
+        "name": "docs.layout.interface",
+        "order": 3,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Interface",
+        "uid": "layout:docs.layout.interface"
+      },
+      {
+        "children": [],
+        "name": "docs.layout.page",
+        "order": 6,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Page",
+        "uid": "layout:docs.layout.page"
+      },
+      {
+        "children": [],
+        "name": "docs.layout.source",
+        "order": 5,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Source",
+        "uid": "layout:docs.layout.source"
+      },
+      {
+        "children": [],
+        "name": "docs.layout.tutorial",
+        "order": 4,
+        "slots": [
+          "main"
+        ],
+        "tag": "docs.layout.page",
+        "title": "Tutorial",
+        "uid": "layout:docs.layout.tutorial"
+      }
+    ],
+    "links": [
+      {
+        "anchor": "name",
+        "role": "member",
+        "route": "/docs/interfaces/AdapterConfig",
+        "sourceUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "targetLongname": "@fixture/vertical-slice.AdapterConfig.name",
+        "targetUid": "doclet:@fixture/vertical-slice:AdapterConfig#name:1",
+        "uid": "link:doclet:@fixture/vertical-slice:AdapterConfig:member:@fixture/vertical-slice.AdapterConfig.name"
+      },
+      {
+        "anchor": "retries",
+        "role": "member",
+        "route": "/docs/interfaces/AdapterConfig",
+        "sourceUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "targetLongname": "@fixture/vertical-slice.AdapterConfig.retries",
+        "targetUid": "doclet:@fixture/vertical-slice:AdapterConfig#retries:0",
+        "uid": "link:doclet:@fixture/vertical-slice:AdapterConfig:member:@fixture/vertical-slice.AdapterConfig.retries"
+      },
+      {
+        "role": "self",
+        "route": "/docs/interfaces/AdapterConfig",
+        "sourceUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "targetLongname": "@fixture/vertical-slice.AdapterConfig",
+        "targetUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "uid": "link:doclet:@fixture/vertical-slice:AdapterConfig:self:@fixture/vertical-slice.AdapterConfig"
+      },
+      {
+        "role": "self",
+        "route": "/docs/interfaces/BaseAdapter",
+        "sourceUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "targetLongname": "@fixture/vertical-slice.BaseAdapter",
+        "targetUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "uid": "link:doclet:@fixture/vertical-slice:BaseAdapter:self:@fixture/vertical-slice.BaseAdapter"
+      },
+      {
+        "anchor": "changed",
+        "role": "member",
+        "route": "/docs/components/DocWidgetComponent",
+        "sourceUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "targetLongname": "@fixture/vertical-slice.DocWidgetComponent.changed",
+        "targetUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2",
+        "uid": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:member:@fixture/vertical-slice.DocWidgetComponent.changed"
+      },
+      {
+        "anchor": "count",
+        "role": "member",
+        "route": "/docs/components/DocWidgetComponent",
+        "sourceUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "targetLongname": "@fixture/vertical-slice.DocWidgetComponent.count",
+        "targetUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#count:1",
+        "uid": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:member:@fixture/vertical-slice.DocWidgetComponent.count"
+      },
+      {
+        "anchor": "label",
+        "role": "member",
+        "route": "/docs/components/DocWidgetComponent",
+        "sourceUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "targetLongname": "@fixture/vertical-slice.DocWidgetComponent.label",
+        "targetUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#label:0",
+        "uid": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:member:@fixture/vertical-slice.DocWidgetComponent.label"
+      },
+      {
+        "role": "self",
+        "route": "/docs/components/DocWidgetComponent",
+        "sourceUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "targetLongname": "@fixture/vertical-slice.DocWidgetComponent",
+        "targetUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "uid": "link:doclet:@fixture/vertical-slice:DocWidgetComponent:self:@fixture/vertical-slice.DocWidgetComponent"
+      },
+      {
+        "anchor": "constructor",
+        "role": "member",
+        "route": "/docs/classes/RamAdapter",
+        "sourceUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "targetLongname": "@fixture/vertical-slice.RamAdapter.constructor",
+        "targetUid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "uid": "link:doclet:@fixture/vertical-slice:RamAdapter:member:@fixture/vertical-slice.RamAdapter.constructor"
+      },
+      {
+        "anchor": "read",
+        "role": "member",
+        "route": "/docs/classes/RamAdapter",
+        "sourceUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "targetLongname": "@fixture/vertical-slice.RamAdapter.read",
+        "targetUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "uid": "link:doclet:@fixture/vertical-slice:RamAdapter:member:@fixture/vertical-slice.RamAdapter.read"
+      },
+      {
+        "role": "self",
+        "route": "/docs/classes/RamAdapter",
+        "sourceUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "targetLongname": "@fixture/vertical-slice.RamAdapter",
+        "targetUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "uid": "link:doclet:@fixture/vertical-slice:RamAdapter:self:@fixture/vertical-slice.RamAdapter"
+      }
+    ],
+    "lookups": [],
+    "manifests": [
+      {
+        "buildId": "d0-zero-plugin",
+        "counts": {
+          "componentEvents": 1,
+          "componentPreviews": 1,
+          "componentProperties": 2,
+          "components": 1,
+          "doclets": 11,
+          "examples": 1,
+          "layouts": 7,
+          "links": 11,
+          "manifests": 1,
+          "navigation": 14,
+          "pages": 5,
+          "parameters": 2,
+          "references": 1,
+          "returns": 1,
+          "routes": 5,
+          "search": 11,
+          "sections": 16,
+          "signatures": 4,
+          "sources": 11,
+          "tags": 16,
+          "tutorials": 0,
+          "types": 9
+        },
+        "generator": "@fixture/vertical-slice@1.0.0",
+        "projectName": "@fixture/vertical-slice",
+        "projectVersion": "1.0.0",
+        "schemaVersion": 1,
+        "sourceRevision": "d0-baseline",
+        "tableNames": [
+          "doclets",
+          "tags",
+          "types",
+          "parameters",
+          "returns",
+          "signatures",
+          "examples",
+          "sources",
+          "references",
+          "components",
+          "componentProperties",
+          "componentEvents",
+          "componentPreviews",
+          "tutorials",
+          "pages",
+          "sections",
+          "routes",
+          "links",
+          "navigation",
+          "search",
+          "lookups",
+          "layouts",
+          "manifests"
+        ],
+        "uid": "manifest:@fixture/vertical-slice:d0-zero-plugin"
+      }
+    ],
+    "navigation": [
+      {
+        "childUids": [
+          "navigation-item:main:group:navigation-item:main:category:Adapters:classes",
+          "navigation-item:main:group:navigation-item:main:category:Adapters:interfaces"
+        ],
+        "kind": "category",
+        "label": "Adapters",
+        "navigationUid": "navigation:main",
+        "order": 1,
+        "parentUid": "navigation-item:main:root",
+        "uid": "navigation-item:main:category:Adapters"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:group:navigation-item:main:category:Components:components"
+        ],
+        "kind": "category",
+        "label": "Components",
+        "navigationUid": "navigation:main",
+        "order": 10,
+        "parentUid": "navigation-item:main:root",
+        "uid": "navigation-item:main:category:Components"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:classes:Memory"
+        ],
+        "kind": "group",
+        "label": "Classes",
+        "navigationUid": "navigation:main",
+        "order": 2,
+        "parentUid": "navigation-item:main:category:Adapters",
+        "uid": "navigation-item:main:group:navigation-item:main:category:Adapters:classes"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Configuration",
+          "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Contracts"
+        ],
+        "kind": "group",
+        "label": "Interfaces",
+        "navigationUid": "navigation:main",
+        "order": 5,
+        "parentUid": "navigation-item:main:category:Adapters",
+        "uid": "navigation-item:main:group:navigation-item:main:category:Adapters:interfaces"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Components:components:Widgets"
+        ],
+        "kind": "group",
+        "label": "Components",
+        "navigationUid": "navigation:main",
+        "order": 11,
+        "parentUid": "navigation-item:main:category:Components",
+        "uid": "navigation-item:main:group:navigation-item:main:category:Components:components"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:category:Adapters",
+          "navigation-item:main:category:Components"
+        ],
+        "kind": "root",
+        "label": "Documentation",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "uid": "navigation-item:main:root"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:classes:Memory:@fixture/vertical-slice.RamAdapter"
+        ],
+        "kind": "subcategory",
+        "label": "Memory",
+        "navigationUid": "navigation:main",
+        "order": 3,
+        "parentUid": "navigation-item:main:group:navigation-item:main:category:Adapters:classes",
+        "uid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:classes:Memory"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Configuration:@fixture/vertical-slice.AdapterConfig"
+        ],
+        "kind": "subcategory",
+        "label": "Configuration",
+        "navigationUid": "navigation:main",
+        "order": 6,
+        "parentUid": "navigation-item:main:group:navigation-item:main:category:Adapters:interfaces",
+        "uid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Configuration"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Contracts:@fixture/vertical-slice.BaseAdapter"
+        ],
+        "kind": "subcategory",
+        "label": "Contracts",
+        "navigationUid": "navigation:main",
+        "order": 8,
+        "parentUid": "navigation-item:main:group:navigation-item:main:category:Adapters:interfaces",
+        "uid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Contracts"
+      },
+      {
+        "childUids": [
+          "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Components:components:Widgets:@fixture/vertical-slice.DocWidgetComponent"
+        ],
+        "kind": "subcategory",
+        "label": "Widgets",
+        "navigationUid": "navigation:main",
+        "order": 12,
+        "parentUid": "navigation-item:main:group:navigation-item:main:category:Components:components",
+        "uid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Components:components:Widgets"
+      },
+      {
+        "childUids": [],
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "kind": "class",
+        "label": "RamAdapter",
+        "navigationUid": "navigation:main",
+        "order": 4,
+        "pageUid": "page:doclet:@fixture/vertical-slice:RamAdapter",
+        "parentUid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:classes:Memory",
+        "route": "/docs/classes/RamAdapter",
+        "uid": "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:classes:Memory:@fixture/vertical-slice.RamAdapter"
+      },
+      {
+        "childUids": [],
+        "docletUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "kind": "interface",
+        "label": "AdapterConfig",
+        "navigationUid": "navigation:main",
+        "order": 7,
+        "pageUid": "page:doclet:@fixture/vertical-slice:AdapterConfig",
+        "parentUid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Configuration",
+        "route": "/docs/interfaces/AdapterConfig",
+        "uid": "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Configuration:@fixture/vertical-slice.AdapterConfig"
+      },
+      {
+        "childUids": [],
+        "docletUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "kind": "interface",
+        "label": "BaseAdapter",
+        "navigationUid": "navigation:main",
+        "order": 9,
+        "pageUid": "page:doclet:@fixture/vertical-slice:BaseAdapter",
+        "parentUid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Contracts",
+        "route": "/docs/interfaces/BaseAdapter",
+        "uid": "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Adapters:interfaces:Contracts:@fixture/vertical-slice.BaseAdapter"
+      },
+      {
+        "childUids": [],
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "kind": "class",
+        "label": "DocWidgetComponent",
+        "navigationUid": "navigation:main",
+        "order": 13,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "parentUid": "navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Components:components:Widgets",
+        "route": "/docs/components/DocWidgetComponent",
+        "uid": "navigation-item:main:symbol:navigation-item:main:subcategory:navigation-item:main:group:navigation-item:main:category:Components:components:Widgets:@fixture/vertical-slice.DocWidgetComponent"
+      }
+    ],
+    "pages": [
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:AdapterConfig",
+          "doclet:@fixture/vertical-slice:AdapterConfig#retries:0",
+          "doclet:@fixture/vertical-slice:AdapterConfig#name:1"
+        ],
+        "kind": "interface",
+        "layoutId": "layout:docs.layout.interface",
+        "navigationUid": "navigation:main",
+        "order": 2,
+        "route": "/docs/interfaces/AdapterConfig",
+        "routeId": "route:/docs/interfaces/AdapterConfig",
+        "sectionUids": [
+          "section:page:doclet:@fixture/vertical-slice:AdapterConfig:description",
+          "section:page:doclet:@fixture/vertical-slice:AdapterConfig:members",
+          "section:page:doclet:@fixture/vertical-slice:AdapterConfig:source"
+        ],
+        "title": "AdapterConfig",
+        "tutorialUids": [],
+        "uid": "page:doclet:@fixture/vertical-slice:AdapterConfig"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:BaseAdapter"
+        ],
+        "kind": "interface",
+        "layoutId": "layout:docs.layout.interface",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "route": "/docs/interfaces/BaseAdapter",
+        "routeId": "route:/docs/interfaces/BaseAdapter",
+        "sectionUids": [
+          "section:page:doclet:@fixture/vertical-slice:BaseAdapter:description",
+          "section:page:doclet:@fixture/vertical-slice:BaseAdapter:source"
+        ],
+        "title": "BaseAdapter",
+        "tutorialUids": [],
+        "uid": "page:doclet:@fixture/vertical-slice:BaseAdapter"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent",
+          "doclet:@fixture/vertical-slice:DocWidgetComponent#label:0",
+          "doclet:@fixture/vertical-slice:DocWidgetComponent#count:1",
+          "doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2"
+        ],
+        "kind": "component",
+        "layoutId": "layout:docs.layout.component",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "route": "/docs/components/DocWidgetComponent",
+        "routeId": "route:/docs/components/DocWidgetComponent",
+        "sectionUids": [
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:description",
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:signature",
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:properties",
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:events",
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:members",
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:examples",
+          "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:source"
+        ],
+        "title": "DocWidgetComponent",
+        "tutorialUids": [],
+        "uid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:RamAdapter",
+          "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+          "doclet:@fixture/vertical-slice:RamAdapter#read:1"
+        ],
+        "kind": "class",
+        "layoutId": "layout:docs.layout.class",
+        "navigationUid": "navigation:main",
+        "order": 1,
+        "route": "/docs/classes/RamAdapter",
+        "routeId": "route:/docs/classes/RamAdapter",
+        "sectionUids": [
+          "section:page:doclet:@fixture/vertical-slice:RamAdapter:description",
+          "section:page:doclet:@fixture/vertical-slice:RamAdapter:signature",
+          "section:page:doclet:@fixture/vertical-slice:RamAdapter:members",
+          "section:page:doclet:@fixture/vertical-slice:RamAdapter:source"
+        ],
+        "title": "RamAdapter",
+        "tutorialUids": [],
+        "uid": "page:doclet:@fixture/vertical-slice:RamAdapter"
+      },
+      {
+        "docletUids": [],
+        "kind": "home",
+        "layoutId": "layout:docs.layout.home",
+        "navigationUid": "navigation:main",
+        "order": -1,
+        "route": "/",
+        "routeId": "route:/",
+        "sectionUids": [],
+        "title": "Home",
+        "tutorialUids": [],
+        "uid": "page:home"
+      }
+    ],
+    "parameters": [
+      {
+        "defaultValue": "\"ram\"",
+        "description": "Adapter name.",
+        "index": 0,
+        "name": "name",
+        "optional": true,
+        "rest": false,
+        "signatureUid": "signature:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:0",
+        "typeId": "type:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:parameter:0",
+        "typeText": "string",
+        "uid": "parameter:signature:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:0:0"
+      },
+      {
+        "description": "",
+        "index": 0,
+        "name": "key",
+        "optional": false,
+        "rest": false,
+        "signatureUid": "signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0",
+        "typeId": "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:parameter:0",
+        "typeText": "string",
+        "uid": "parameter:signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0:0"
+      }
+    ],
+    "references": [
+      {
+        "index": 0,
+        "kind": "implements",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "route": "/docs/interfaces/BaseAdapter",
+        "targetLongname": "@fixture/vertical-slice.BaseAdapter",
+        "targetUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "uid": "reference:doclet:@fixture/vertical-slice:RamAdapter:implements:BaseAdapter:0"
+      }
+    ],
+    "returns": [
+      {
+        "role": "returns",
+        "signatureUid": "signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0",
+        "typeId": "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:returns:0",
+        "typeText": "unknown",
+        "uid": "return:signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0:returns"
+      }
+    ],
+    "routes": [
+      {
+        "kind": "home",
+        "legacyRoutes": [],
+        "name": "Home",
+        "pageUid": "page:home",
+        "route": "/",
+        "uid": "route:/"
+      },
+      {
+        "kind": "class",
+        "legacyRoutes": [
+          "RamAdapter.html",
+          "/docs/classes/RamAdapter"
+        ],
+        "name": "RamAdapter",
+        "pageUid": "page:doclet:@fixture/vertical-slice:RamAdapter",
+        "route": "/docs/classes/RamAdapter",
+        "uid": "route:/docs/classes/RamAdapter"
+      },
+      {
+        "kind": "component",
+        "legacyRoutes": [
+          "DocWidgetComponent.html",
+          "/docs/components/DocWidgetComponent"
+        ],
+        "name": "DocWidgetComponent",
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "route": "/docs/components/DocWidgetComponent",
+        "uid": "route:/docs/components/DocWidgetComponent"
+      },
+      {
+        "kind": "interface",
+        "legacyRoutes": [
+          "AdapterConfig.html",
+          "/docs/interfaces/AdapterConfig"
+        ],
+        "name": "AdapterConfig",
+        "pageUid": "page:doclet:@fixture/vertical-slice:AdapterConfig",
+        "route": "/docs/interfaces/AdapterConfig",
+        "uid": "route:/docs/interfaces/AdapterConfig"
+      },
+      {
+        "kind": "interface",
+        "legacyRoutes": [
+          "BaseAdapter.html",
+          "/docs/interfaces/BaseAdapter"
+        ],
+        "name": "BaseAdapter",
+        "pageUid": "page:doclet:@fixture/vertical-slice:BaseAdapter",
+        "route": "/docs/interfaces/BaseAdapter",
+        "uid": "route:/docs/interfaces/BaseAdapter"
+      }
+    ],
+    "search": [
+      {
+        "category": "Adapters",
+        "docletUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "kind": "interface",
+        "longname": "@fixture/vertical-slice.AdapterConfig",
+        "name": "AdapterConfig",
+        "rank": 7,
+        "route": "/docs/interfaces/AdapterConfig",
+        "subCategory": "Configuration",
+        "summary": "Adapter configuration.",
+        "tokens": [
+          "adapterconfig",
+          "fixture",
+          "vertical",
+          "slice",
+          "adapter",
+          "configuration",
+          "loaded",
+          "from",
+          "load",
+          "during",
+          "extraction",
+          "mermaid",
+          "graph",
+          "td",
+          "config",
+          "runtime",
+          "store",
+          "adapters",
+          "md"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:AdapterConfig"
+      },
+      {
+        "anchor": "name",
+        "docletUid": "doclet:@fixture/vertical-slice:AdapterConfig#name:1",
+        "kind": "member",
+        "longname": "@fixture/vertical-slice.AdapterConfig.name",
+        "name": "name",
+        "rank": 1,
+        "route": "/docs/interfaces/AdapterConfig",
+        "summary": "Optional adapter name.",
+        "tokens": [
+          "name",
+          "fixture",
+          "vertical",
+          "slice",
+          "adapterconfig",
+          "optional",
+          "adapter"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:AdapterConfig#name:1"
+      },
+      {
+        "anchor": "retries",
+        "docletUid": "doclet:@fixture/vertical-slice:AdapterConfig#retries:0",
+        "kind": "member",
+        "longname": "@fixture/vertical-slice.AdapterConfig.retries",
+        "name": "retries",
+        "rank": 1,
+        "route": "/docs/interfaces/AdapterConfig",
+        "summary": "Number of retries.",
+        "tokens": [
+          "retries",
+          "fixture",
+          "vertical",
+          "slice",
+          "adapterconfig",
+          "number",
+          "of"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:AdapterConfig#retries:0"
+      },
+      {
+        "category": "Adapters",
+        "docletUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "kind": "interface",
+        "longname": "@fixture/vertical-slice.BaseAdapter",
+        "name": "BaseAdapter",
+        "rank": 7,
+        "route": "/docs/interfaces/BaseAdapter",
+        "subCategory": "Contracts",
+        "summary": "Base adapter contract.",
+        "tokens": [
+          "baseadapter",
+          "fixture",
+          "vertical",
+          "slice",
+          "base",
+          "adapter",
+          "contract",
+          "adapters",
+          "contracts"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:BaseAdapter"
+      },
+      {
+        "category": "Components",
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "kind": "component",
+        "longname": "@fixture/vertical-slice.DocWidgetComponent",
+        "name": "DocWidgetComponent",
+        "rank": 9,
+        "route": "/docs/components/DocWidgetComponent",
+        "subCategory": "Widgets",
+        "summary": "Documented fixture component.",
+        "tokens": [
+          "docwidgetcomponent",
+          "fixture",
+          "vertical",
+          "slice",
+          "documented",
+          "component",
+          "components",
+          "widgets",
+          "caption",
+          "default",
+          "widget",
+          "app",
+          "label",
+          "hello",
+          "itemcount"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:DocWidgetComponent"
+      },
+      {
+        "anchor": "changed",
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2",
+        "kind": "member",
+        "longname": "@fixture/vertical-slice.DocWidgetComponent.changed",
+        "name": "changed",
+        "rank": 1,
+        "route": "/docs/components/DocWidgetComponent",
+        "summary": "Emitted when the label changes.",
+        "tokens": [
+          "changed",
+          "fixture",
+          "vertical",
+          "slice",
+          "docwidgetcomponent",
+          "emitted",
+          "when",
+          "the",
+          "label",
+          "changes"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2"
+      },
+      {
+        "anchor": "count",
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#count:1",
+        "kind": "member",
+        "longname": "@fixture/vertical-slice.DocWidgetComponent.count",
+        "name": "count",
+        "rank": 1,
+        "route": "/docs/components/DocWidgetComponent",
+        "summary": "Item count.",
+        "tokens": [
+          "count",
+          "fixture",
+          "vertical",
+          "slice",
+          "docwidgetcomponent",
+          "item"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:DocWidgetComponent#count:1"
+      },
+      {
+        "anchor": "label",
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#label:0",
+        "kind": "member",
+        "longname": "@fixture/vertical-slice.DocWidgetComponent.label",
+        "name": "label",
+        "rank": 1,
+        "route": "/docs/components/DocWidgetComponent",
+        "summary": "Visible label.",
+        "tokens": [
+          "label",
+          "fixture",
+          "vertical",
+          "slice",
+          "docwidgetcomponent",
+          "visible"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:DocWidgetComponent#label:0"
+      },
+      {
+        "category": "Adapters",
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "kind": "class",
+        "longname": "@fixture/vertical-slice.RamAdapter",
+        "name": "RamAdapter",
+        "rank": 8,
+        "route": "/docs/classes/RamAdapter",
+        "subCategory": "Memory",
+        "summary": "Memory persistence adapter.",
+        "tokens": [
+          "ramadapter",
+          "fixture",
+          "vertical",
+          "slice",
+          "memory",
+          "persistence",
+          "adapter",
+          "adapters"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:RamAdapter"
+      },
+      {
+        "anchor": "constructor",
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "kind": "constructor",
+        "longname": "@fixture/vertical-slice.RamAdapter.constructor",
+        "name": "constructor",
+        "rank": 1,
+        "route": "/docs/classes/RamAdapter",
+        "summary": "Creates a memory adapter.",
+        "tokens": [
+          "constructor",
+          "fixture",
+          "vertical",
+          "slice",
+          "ramadapter",
+          "creates",
+          "memory",
+          "adapter",
+          "name"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:RamAdapter#constructor:0"
+      },
+      {
+        "anchor": "read",
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "kind": "function",
+        "longname": "@fixture/vertical-slice.RamAdapter.read",
+        "name": "read",
+        "rank": 6,
+        "route": "/docs/classes/RamAdapter",
+        "summary": "Reads a stored value.",
+        "tokens": [
+          "read",
+          "fixture",
+          "vertical",
+          "slice",
+          "ramadapter",
+          "reads",
+          "stored",
+          "value",
+          "string",
+          "key",
+          "unknown"
+        ],
+        "uid": "search:doclet:@fixture/vertical-slice:RamAdapter#read:1"
+      }
+    ],
+    "sections": [
+      {
+        "content": "Adapter configuration.\n# Adapter configuration\n\nLoaded from `@load` during extraction.\n\n```mermaid\ngraph TD\n  Config[Adapter configuration] --> Adapter[Runtime adapter]\n  Adapter --> Store[(Store)]\n```\n",
+        "docletUids": [],
+        "key": "description",
+        "kind": "markdown",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "pageUid": "page:doclet:@fixture/vertical-slice:AdapterConfig",
+        "title": "Description",
+        "uid": "section:page:doclet:@fixture/vertical-slice:AdapterConfig:description"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:AdapterConfig#retries:0",
+          "doclet:@fixture/vertical-slice:AdapterConfig#name:1"
+        ],
+        "key": "members",
+        "kind": "members",
+        "navigationUid": "navigation:main",
+        "order": 1,
+        "pageUid": "page:doclet:@fixture/vertical-slice:AdapterConfig",
+        "title": "Members",
+        "uid": "section:page:doclet:@fixture/vertical-slice:AdapterConfig:members"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:AdapterConfig"
+        ],
+        "key": "source",
+        "kind": "source",
+        "navigationUid": "navigation:main",
+        "order": 2,
+        "pageUid": "page:doclet:@fixture/vertical-slice:AdapterConfig",
+        "title": "Source",
+        "uid": "section:page:doclet:@fixture/vertical-slice:AdapterConfig:source"
+      },
+      {
+        "content": "Base adapter contract.",
+        "docletUids": [],
+        "key": "description",
+        "kind": "markdown",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "pageUid": "page:doclet:@fixture/vertical-slice:BaseAdapter",
+        "title": "Description",
+        "uid": "section:page:doclet:@fixture/vertical-slice:BaseAdapter:description"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:BaseAdapter"
+        ],
+        "key": "source",
+        "kind": "source",
+        "navigationUid": "navigation:main",
+        "order": 1,
+        "pageUid": "page:doclet:@fixture/vertical-slice:BaseAdapter",
+        "title": "Source",
+        "uid": "section:page:doclet:@fixture/vertical-slice:BaseAdapter:source"
+      },
+      {
+        "content": "Documented fixture component.",
+        "docletUids": [],
+        "key": "description",
+        "kind": "markdown",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Description",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:description"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent"
+        ],
+        "key": "events",
+        "kind": "component-events",
+        "navigationUid": "navigation:main",
+        "order": 3,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Events",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:events"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent"
+        ],
+        "key": "examples",
+        "kind": "examples",
+        "navigationUid": "navigation:main",
+        "order": 5,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Examples",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:examples"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent#label:0",
+          "doclet:@fixture/vertical-slice:DocWidgetComponent#count:1",
+          "doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2"
+        ],
+        "key": "members",
+        "kind": "members",
+        "navigationUid": "navigation:main",
+        "order": 4,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Members",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:members"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent"
+        ],
+        "key": "properties",
+        "kind": "component-properties",
+        "navigationUid": "navigation:main",
+        "order": 2,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Properties",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:properties"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent"
+        ],
+        "key": "signature",
+        "kind": "signature",
+        "navigationUid": "navigation:main",
+        "order": 1,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Signature",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:signature"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:DocWidgetComponent"
+        ],
+        "key": "source",
+        "kind": "source",
+        "navigationUid": "navigation:main",
+        "order": 6,
+        "pageUid": "page:doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "title": "Source",
+        "uid": "section:page:doclet:@fixture/vertical-slice:DocWidgetComponent:source"
+      },
+      {
+        "content": "Memory persistence adapter.",
+        "docletUids": [],
+        "key": "description",
+        "kind": "markdown",
+        "navigationUid": "navigation:main",
+        "order": 0,
+        "pageUid": "page:doclet:@fixture/vertical-slice:RamAdapter",
+        "title": "Description",
+        "uid": "section:page:doclet:@fixture/vertical-slice:RamAdapter:description"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+          "doclet:@fixture/vertical-slice:RamAdapter#read:1"
+        ],
+        "key": "members",
+        "kind": "members",
+        "navigationUid": "navigation:main",
+        "order": 2,
+        "pageUid": "page:doclet:@fixture/vertical-slice:RamAdapter",
+        "title": "Methods",
+        "uid": "section:page:doclet:@fixture/vertical-slice:RamAdapter:members"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:RamAdapter"
+        ],
+        "key": "signature",
+        "kind": "signature",
+        "navigationUid": "navigation:main",
+        "order": 1,
+        "pageUid": "page:doclet:@fixture/vertical-slice:RamAdapter",
+        "title": "Signature",
+        "uid": "section:page:doclet:@fixture/vertical-slice:RamAdapter:signature"
+      },
+      {
+        "docletUids": [
+          "doclet:@fixture/vertical-slice:RamAdapter"
+        ],
+        "key": "source",
+        "kind": "source",
+        "navigationUid": "navigation:main",
+        "order": 3,
+        "pageUid": "page:doclet:@fixture/vertical-slice:RamAdapter",
+        "title": "Source",
+        "uid": "section:page:doclet:@fixture/vertical-slice:RamAdapter:source"
+      }
+    ],
+    "signatures": [
+      {
+        "abstract": false,
+        "async": false,
+        "description": "Documented fixture component.",
+        "docletUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "index": 0,
+        "kind": "constructor",
+        "name": "DocWidgetComponent",
+        "parameterIds": [],
+        "parametersText": "",
+        "referenceIds": [],
+        "signatureText": "DocWidgetComponent()",
+        "static": false,
+        "typeIds": [],
+        "uid": "signature:doclet:@fixture/vertical-slice:DocWidgetComponent:0",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "async": false,
+        "description": "Memory persistence adapter.",
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "index": 0,
+        "kind": "constructor",
+        "name": "RamAdapter",
+        "parameterIds": [],
+        "parametersText": "",
+        "referenceIds": [],
+        "signatureText": "RamAdapter()",
+        "static": false,
+        "typeIds": [],
+        "uid": "signature:doclet:@fixture/vertical-slice:RamAdapter:0",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "async": false,
+        "description": "Creates a memory adapter.",
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "index": 0,
+        "kind": "constructor",
+        "name": "constructor",
+        "parameterIds": [
+          "parameter:signature:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:0:0"
+        ],
+        "parametersText": "name?: string",
+        "referenceIds": [],
+        "signatureText": "constructor(name?: string)",
+        "static": false,
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:parameter:0"
+        ],
+        "uid": "signature:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:0",
+        "virtual": false
+      },
+      {
+        "abstract": false,
+        "async": false,
+        "description": "Reads a stored value.",
+        "docletUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "index": 0,
+        "kind": "function",
+        "name": "read",
+        "parameterIds": [
+          "parameter:signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0:0"
+        ],
+        "parametersText": "key: string",
+        "referenceIds": [],
+        "returnId": "return:signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0:returns",
+        "signatureText": "read(key: string): unknown",
+        "static": false,
+        "typeIds": [
+          "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:parameter:0",
+          "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:returns:0"
+        ],
+        "uid": "signature:doclet:@fixture/vertical-slice:RamAdapter#read:1:0",
+        "virtual": false
+      }
+    ],
+    "sources": [
+      {
+        "column": 1,
+        "fileName": "adapter.ts",
+        "line": 15,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:15:1"
+      },
+      {
+        "column": 3,
+        "fileName": "adapter.ts",
+        "line": 22,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:22:3"
+      },
+      {
+        "column": 3,
+        "fileName": "adapter.ts",
+        "line": 27,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:27:3"
+      },
+      {
+        "column": 1,
+        "fileName": "adapter.ts",
+        "line": 38,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:38:1"
+      },
+      {
+        "column": 3,
+        "fileName": "adapter.ts",
+        "line": 40,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:40:3"
+      },
+      {
+        "column": 3,
+        "fileName": "adapter.ts",
+        "line": 42,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:42:3"
+      },
+      {
+        "column": 1,
+        "fileName": "adapter.ts",
+        "line": 6,
+        "package": "@fixture/vertical-slice",
+        "path": "adapter.ts",
+        "uid": "source:@fixture/vertical-slice:adapter.ts:6:1"
+      },
+      {
+        "column": 1,
+        "fileName": "widget.component.ts",
+        "line": 17,
+        "package": "@fixture/vertical-slice",
+        "path": "widget.component.ts",
+        "uid": "source:@fixture/vertical-slice:widget.component.ts:17:1"
+      },
+      {
+        "column": 3,
+        "fileName": "widget.component.ts",
+        "line": 20,
+        "package": "@fixture/vertical-slice",
+        "path": "widget.component.ts",
+        "uid": "source:@fixture/vertical-slice:widget.component.ts:20:3"
+      },
+      {
+        "column": 3,
+        "fileName": "widget.component.ts",
+        "line": 23,
+        "package": "@fixture/vertical-slice",
+        "path": "widget.component.ts",
+        "uid": "source:@fixture/vertical-slice:widget.component.ts:23:3"
+      },
+      {
+        "column": 3,
+        "fileName": "widget.component.ts",
+        "line": 26,
+        "package": "@fixture/vertical-slice",
+        "path": "widget.component.ts",
+        "uid": "source:@fixture/vertical-slice:widget.component.ts:26:3"
+      }
+    ],
+    "tags": [
+      {
+        "comment": "Adapters",
+        "kind": "category",
+        "name": "category",
+        "originalValue": "Adapters",
+        "ownerUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "uid": "tag:doclet:@fixture/vertical-slice:AdapterConfig:category:1",
+        "value": "Adapters"
+      },
+      {
+        "comment": "./adapter.md",
+        "kind": "load",
+        "name": "load",
+        "originalValue": "./adapter.md",
+        "ownerUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "uid": "tag:doclet:@fixture/vertical-slice:AdapterConfig:load:0",
+        "value": "./adapter.md"
+      },
+      {
+        "comment": "Configuration",
+        "kind": "subcategory",
+        "name": "subcategory",
+        "originalValue": "Configuration",
+        "ownerUid": "doclet:@fixture/vertical-slice:AdapterConfig",
+        "uid": "tag:doclet:@fixture/vertical-slice:AdapterConfig:subcategory:2",
+        "value": "Configuration"
+      },
+      {
+        "comment": "Adapters",
+        "kind": "category",
+        "name": "category",
+        "originalValue": "Adapters",
+        "ownerUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "uid": "tag:doclet:@fixture/vertical-slice:BaseAdapter:category:0",
+        "value": "Adapters"
+      },
+      {
+        "comment": "Contracts",
+        "kind": "subcategory",
+        "name": "subcategory",
+        "originalValue": "Contracts",
+        "ownerUid": "doclet:@fixture/vertical-slice:BaseAdapter",
+        "uid": "tag:doclet:@fixture/vertical-slice:BaseAdapter:subcategory:1",
+        "value": "Contracts"
+      },
+      {
+        "comment": "Components",
+        "kind": "category",
+        "name": "category",
+        "originalValue": "Components",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "uid": "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:category:0",
+        "value": "Components"
+      },
+      {
+        "comment": "",
+        "kind": "component",
+        "name": "component",
+        "originalValue": "*",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "uid": "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:component:2",
+        "value": "*"
+      },
+      {
+        "comment": "<caption>Default widget</caption>\n<app-widget [label]=\"'Hello'\" [itemCount]=\"3\"></app-widget>",
+        "kind": "example",
+        "name": "example",
+        "originalValue": "<caption>Default widget</caption>\n<app-widget [label]=\"'Hello'\" [itemCount]=\"3\"></app-widget>",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "uid": "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:example:3",
+        "value": "<caption>Default widget</caption>\n<app-widget [label]=\"'Hello'\" [itemCount]=\"3\"></app-widget>"
+      },
+      {
+        "comment": "Widgets",
+        "kind": "subcategory",
+        "name": "subcategory",
+        "originalValue": "Widgets",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent",
+        "uid": "tag:doclet:@fixture/vertical-slice:DocWidgetComponent:subcategory:1",
+        "value": "Widgets"
+      },
+      {
+        "comment": "Adapters",
+        "kind": "category",
+        "name": "category",
+        "originalValue": "Adapters",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter:category:0",
+        "value": "Adapters"
+      },
+      {
+        "comment": "Memory",
+        "kind": "subcategory",
+        "name": "subcategory",
+        "originalValue": "Memory",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter:subcategory:1",
+        "value": "Memory"
+      },
+      {
+        "kind": "constructor",
+        "name": "constructor",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:constructor:1"
+      },
+      {
+        "comment": "Adapter name.",
+        "kind": "param",
+        "name": "param",
+        "originalValue": "name",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:param:0",
+        "value": "name Adapter name."
+      },
+      {
+        "kind": "method",
+        "name": "method",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter#read:1:method:0"
+      },
+      {
+        "comment": "",
+        "kind": "param",
+        "name": "param",
+        "originalValue": "key",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter#read:1:param:1",
+        "value": "{string} key"
+      },
+      {
+        "kind": "return",
+        "name": "return",
+        "originalValue": "{unknown}",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "uid": "tag:doclet:@fixture/vertical-slice:RamAdapter#read:1:return:2",
+        "value": "{unknown}"
+      }
+    ],
+    "tutorials": [],
+    "types": [
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "string",
+        "ownerUid": "doclet:@fixture/vertical-slice:AdapterConfig#name:1",
+        "role": "type",
+        "text": "string",
+        "uid": "type:doclet:@fixture/vertical-slice:AdapterConfig#name:1:type:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "number",
+        "ownerUid": "doclet:@fixture/vertical-slice:AdapterConfig#retries:0",
+        "role": "type",
+        "text": "number",
+        "uid": "type:doclet:@fixture/vertical-slice:AdapterConfig#retries:0:type:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "EventEmitter<{ value: string; }>",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2",
+        "role": "type",
+        "text": "EventEmitter<{ value: string; }>",
+        "uid": "type:doclet:@fixture/vertical-slice:DocWidgetComponent#changed:2:type:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "number",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#count:1",
+        "role": "type",
+        "text": "number",
+        "uid": "type:doclet:@fixture/vertical-slice:DocWidgetComponent#count:1:type:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "string",
+        "ownerUid": "doclet:@fixture/vertical-slice:DocWidgetComponent#label:0",
+        "role": "type",
+        "text": "string",
+        "uid": "type:doclet:@fixture/vertical-slice:DocWidgetComponent#label:0:type:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "string",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#constructor:0",
+        "role": "parameter",
+        "text": "string",
+        "uid": "type:doclet:@fixture/vertical-slice:RamAdapter#constructor:0:parameter:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "string",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "role": "parameter",
+        "text": "string",
+        "uid": "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:parameter:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "unknown",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "role": "returns",
+        "text": "unknown",
+        "uid": "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:returns:0"
+      },
+      {
+        "arguments": [],
+        "index": 0,
+        "kind": "inline",
+        "normalized": "unknown",
+        "ownerUid": "doclet:@fixture/vertical-slice:RamAdapter#read:1",
+        "role": "type",
+        "text": "unknown",
+        "uid": "type:doclet:@fixture/vertical-slice:RamAdapter#read:1:type:0"
+      }
+    ]
+  }
+}

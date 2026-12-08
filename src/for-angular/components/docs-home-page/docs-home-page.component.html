@@ -1,15 +1,21 @@
 <article class="docs-page docs-home-page">
   @if (symbolBlock) {
     <div class="docs-home-hero">
-      <ngx-decaf-component-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock"></ngx-decaf-component-renderer>
+      <ng-container *docsSlot="docSlot('docs.symbol', symbolBlock)">
+        <ngx-decaf-component-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock"></ngx-decaf-component-renderer>
+      </ng-container>
     </div>
   }
   @if (sectionsBlock) {
     <div class="docs-home-sections">
-      <ngx-decaf-component-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock"></ngx-decaf-component-renderer>
+      <ng-container *docsSlot="docSlot('docs.sections', sectionsBlock)">
+        <ngx-decaf-component-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock"></ngx-decaf-component-renderer>
+      </ng-container>
     </div>
   }
   @for (block of extraBlocks; track $index) {
-    <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+    <ng-container *docsSlot="leafSlot(block)">
+      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+    </ng-container>
   }
 </article>

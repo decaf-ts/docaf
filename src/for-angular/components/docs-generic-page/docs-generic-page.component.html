@@ -11,7 +11,9 @@
     <docs-class-page [children]="children"></docs-class-page>
   } @else {
     @for (block of contentBlocks; track $index) {
-      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      <ng-container *docsSlot="leafSlot(block)">
+        <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      </ng-container>
     }
   }
 </article>

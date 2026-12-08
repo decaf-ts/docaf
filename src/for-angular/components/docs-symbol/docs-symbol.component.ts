@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { renderMarkdown } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the symbol header (name, kind, category, summary) of a docs page.
@@ -17,6 +18,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-symbol",
   standalone: true,
   imports: [
+    DocsSlot,
     ComponentRendererComponent
   ],
   templateUrl: "./docs-symbol.component.html",

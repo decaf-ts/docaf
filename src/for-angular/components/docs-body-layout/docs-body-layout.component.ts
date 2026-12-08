@@ -2,6 +2,7 @@ import { Component, HostListener } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the three-column body layout of a documentation page.
@@ -20,7 +21,8 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-body-layout",
   standalone: true,
   imports: [
-    ComponentRendererComponent
+    ComponentRendererComponent,
+    DocsSlot,
   ],
   templateUrl: "./docs-body-layout.component.html",
   styleUrl: "./docs-body-layout.component.css",

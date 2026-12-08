@@ -1,6 +1,7 @@
 import { Component } from "@angular/core";
 import { ComponentRendererComponent } from "@decaf-ts/for-angular";
 import { DocsPageBase } from "../docs-page-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders a component documentation page with its live preview.
@@ -16,6 +17,7 @@ import { DocsPageBase } from "../docs-page-base";
   selector: "docs-component-page",
   standalone: true,
   imports: [
+    DocsSlot,
     ComponentRendererComponent
   ],
   templateUrl: "./docs-component-page.component.html",

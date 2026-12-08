@@ -4,6 +4,7 @@ import { DocsChildrenComponent } from "../docs-children/docs-children.component"
 import { asMembers } from "../docs-shared";
 import { groupMembers } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
+import { DocsSlot } from "../../plugins/docs-slot.directive";
 
 /**
  * @description Renders the API members of a documented symbol grouped by kind.
@@ -20,6 +21,7 @@ import { DocsBlockBase } from "../docs-block-base";
   selector: "docs-members",
   standalone: true,
   imports: [
+    DocsSlot,
     RouterLink, 
     DocsChildrenComponent
   ],
