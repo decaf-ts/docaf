@@ -121,7 +121,11 @@ installed `@decaf-ts/*` package slogans, and finally to the decaf CLI fallback.
 `@story <path>` / `@story-export <name>` on an `@component` class adds a Storybook
 preview. Set `--storybook-url https://...` to compose iframe URLs, or use
 `@story-iframe https://...` with an origin allowed by `--storybook-allow`. The iframe is
-sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. The full
+sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. Real story
+ids are read from an auto-detected `.storybook/story-id-map.json` (generated from
+`storybook-static/index.json`); the map shape, the static Storybook `noEmit:false` /
+`preview-head.html` requirements, and how to serve the docs beside the catalog are in the
+[Storybook guide](./workdocs/6d-Storybook.md). The full
 mapping is in the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md); CLI,
 diagnostics, snapshot, and renderer details are in the [docaf extras guide](./workdocs/6b-DocafExtras.md);
 the region-by-region UI comparison is in the [UI and feature parity guide](./workdocs/6c-UiParity.md).

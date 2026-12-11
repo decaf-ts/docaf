@@ -218,6 +218,7 @@ export class DocsCliOrchestrator {
       generatorPlugins: plugins?.generators ?? [],
       storybookUrl: this.config.storybook?.url,
       storybookOrigins: this.config.storybook?.origins ?? [],
+      storybookIdMap: this.config.storybook?.idMap,
       publisher: {
         includePrivate: this.config.publisher.includePrivate,
         tutorials: this.config.tutorials,

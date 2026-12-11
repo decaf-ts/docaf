@@ -136,6 +136,118 @@ describe("resolveDocsConfig storybook and customization", () => {
   });
 });
 
+describe("resolveDocsConfig storybook id map", () => {
+  it("auto-detects .storybook/story-id-map.json with a nested map", () => {
+    const root = project("docaf-config-sb-idmap-");
+    const mapPath = writeFile(
+      root,
+      ".storybook/story-id-map.json",
+      JSON.stringify({
+        storyCount: 1,
+        map: {
+          "widget.stories.ts#Primary": {
+            id: "components-widget--primary",
+            title: "Components/Widget",
+            name: "Primary",
+          },
+        },
+      })
+    );
+
+    const config = resolveDocsConfig({ cwd: root });
+
+    expect(config.storybook.idMapPath).toBe(mapPath);
+    expect(config.storybook.idMap).toEqual({
+      "widget.stories.ts#Primary": "components-widget--primary",
+    });
+  });
+
+  it("auto-detects a flat id map", () => {
+    const root = project("docaf-config-sb-idmap-flat-");
+    writeFile(
+      root,
+      ".storybook/story-id-map.json",
+      JSON.stringify({
+        "widget.stories.ts#Primary": "components-widget--primary",
+      })
+    );
+
+    const config = resolveDocsConfig({ cwd: root });
+
+    expect(config.storybook.idMap).toEqual({
+      "widget.stories.ts#Primary": "components-widget--primary",
+    });
+  });
+
+  it("omits idMap and idMapPath when no map file exists", () => {
+    const root = project("docaf-config-sb-idmap-absent-");
+
+    const config = resolveDocsConfig({ cwd: root });
+
+    expect(config.storybook).toEqual({ url: undefined, origins: [] });
+    expect(config.storybook.idMap).toBeUndefined();
+    expect(config.storybook.idMapPath).toBeUndefined();
+  });
+
+  it("reads an explicitly configured map path", () => {
+    const root = project("docaf-config-sb-idmap-explicit-");
+    const mapPath = writeFile(
+      root,
+      "config/story-ids.json",
+      JSON.stringify({ "widget.stories.ts#Primary": "components-widget--primary" })
+    );
+
+    const config = resolveDocsConfig({
+      cwd: root,
+      storybookIdMap: "./config/story-ids.json",
+    });
+
+    expect(config.storybook.idMapPath).toBe(mapPath);
+    expect(config.storybook.idMap).toEqual({
+      "widget.stories.ts#Primary": "components-widget--primary",
+    });
+  });
+
+  it("ignores map entries without a usable id", () => {
+    const root = project("docaf-config-sb-idmap-empty-");
+    writeFile(
+      root,
+      ".storybook/story-id-map.json",
+      JSON.stringify({
+        "widget.stories.ts#Primary": { id: "   " },
+        "widget.stories.ts#Secondary": { title: "Components/Widget" },
+      })
+    );
+
+    const config = resolveDocsConfig({ cwd: root });
+
+    expect(config.storybook.idMap).toEqual({});
+  });
+
+  it("rejects an explicit map path that does not exist", () => {
+    const root = project("docaf-config-sb-idmap-missing-");
+
+    const failure = failureOf(() =>
+      resolveDocsConfig({ cwd: root, storybookIdMap: "./missing-id-map.json" })
+    );
+
+    expect(failure.name).toBe("DocsBuildError");
+    expect(failure.codes).toContain("DOCAF_CONFIG_STORYBOOK");
+  });
+
+  it("rejects an explicit map file with invalid JSON", () => {
+    const root = project("docaf-config-sb-idmap-bad-json-");
+    writeFile(root, "story-ids.json", "{ not valid json");
+
+    const failure = failureOf(() =>
+      resolveDocsConfig({ cwd: root, storybookIdMap: "./story-ids.json" })
+    );
+
+    expect(failure.name).toBe("DocsBuildError");
+    expect(failure.codes).toContain("DOCAF_CONFIG_STORYBOOK");
+  });
+});
+
 describe("resolveDocsConfig storybook and customization failures", () => {
   it.each([
     [

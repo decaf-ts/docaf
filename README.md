@@ -181,7 +181,11 @@ installed `@decaf-ts/*` package slogans, and finally to the decaf CLI fallback.
 `@story <path>` / `@story-export <name>` on an `@component` class adds a Storybook
 preview. Set `--storybook-url https://...` to compose iframe URLs, or use
 `@story-iframe https://...` with an origin allowed by `--storybook-allow`. The iframe is
-sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. The full
+sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. Real story
+ids are read from an auto-detected `.storybook/story-id-map.json` (generated from
+`storybook-static/index.json`); the map shape, the static Storybook `noEmit:false` /
+`preview-head.html` requirements, and how to serve the docs beside the catalog are in the
+[Storybook guide](./workdocs/6d-Storybook.md). The full
 mapping is in the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md); CLI,
 diagnostics, snapshot, and renderer details are in the [docaf extras guide](./workdocs/6b-DocafExtras.md);
 the region-by-region UI comparison is in the [UI and feature parity guide](./workdocs/6c-UiParity.md).
@@ -605,7 +609,9 @@ aliases. New code should use `@story`, `@story-export`, and `@story-iframe`; the
 diagnostic codes keep the `storybook` name because they configure/describe the embedded
 Storybook product.
 
-Story id derivation is `<kebab(story-file-basename-without-.stories)>--<kebab(export)>`.
+Story id resolution prefers the project's `.storybook/story-id-map.json` entry for
+`<storyFile>#<export>`; when there is none, it derives
+`<kebab(story-file-basename-without-.stories)>--<kebab(export)>`. With no map entry,
 `widget.stories.ts` plus `Primary` produces `widget--primary`. The preview record stores
 `kind: "storybook"`, `storybookFile`, `storybookExport`, and `iframeUrl`; the preview uid is
 `component-preview:<componentUid>:storybook:<storyId>`. A class can carry both a native
@@ -993,7 +999,7 @@ All three commands accept the source, customization, and target options below.
 | `--extractors <names...>` | `angular` | Component extractors (only `angular` is implemented) |
 | `--theme <name>` | built-in stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
-| `--storybook-url <https-url>` | none | Hosted Storybook base used to compose iframe URLs from story ids |
+| `--storybook-url <https-url>` | none | Hosted Storybook base used to compose `iframe.html?id=<mapped story id>` URLs |
 | `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@story-iframe` URLs |
 | `--logo <path-or-url>` | none | Brand logo consumed by the header |
 | `--title <text>` | project name | HTML title and header title |
@@ -1053,9 +1059,10 @@ docs build.
 options, project metadata, and publisher settings are unchanged. The cache key is a stable
 fingerprint written with the build cache. Renderer configuration changes do not invalidate
 extraction, so switching target options reuses the snapshot. Customization flags are applied
-by the Angular target at build time. `--tutorials` content and `--storybook-url` /
-`--storybook-allow` feed extraction; tutorial definitions are part of the fingerprint, while
-the Storybook URL/origin flags are not. After changing the Storybook values, delete
+by the Angular target at build time. `--tutorials` content, `--storybook-url` /
+`--storybook-allow`, and the auto-detected story id map feed extraction; tutorial definitions
+are part of the fingerprint, while the Storybook URL/origin flags and the id map contents are
+not. After changing the Storybook values or `.storybook/story-id-map.json`, delete
 `.decaf-docs/build-cache.json` (or change a source file) before rebuilding if you need the
 previews regenerated.
 
@@ -1292,8 +1299,9 @@ Extraction steps:
 2. `StorybookPlugin` reads `@story`, `@story-export`, and `@story-iframe`.
 3. The story file is resolved relative to the documented source file and confined to the
    documented source root. Absolute paths and `..` traversal are rejected.
-4. The story id is derived as `<kebab(file-basename-without-.stories)>--<kebab(export)>`, or
-   taken from the `id` query parameter of an explicit iframe URL.
+4. The story id is the `.storybook/story-id-map.json` mapping for `<storyFile>#<export>` when
+   one exists, otherwise the derived `<kebab(file-basename-without-.stories)>--<kebab(export)>`
+   id (or the `id` query parameter of an explicit iframe URL).
 5. A `DocComponentPreviewModel` with `kind: "storybook"` is written, `component.previewUids`
    is updated, and the record is exported to the snapshot.
 
@@ -1318,6 +1326,15 @@ decaf docs build \
 `--storybook-url` composes `${base}/iframe.html?id=<storyId>` for stories that do not provide
 an explicit iframe. `--storybook-allow` is the allowlist for `@story-iframe` origins; the
 base URL's origin is added automatically. Both must be `https`.
+
+When a `.storybook/story-id-map.json` exists under the project root, docaf auto-detects it and
+uses its real Storybook ids for `<storyId>`, falling back to the file-name-derived id for
+missing entries. A programmatic build can pass the mapping directly as `storybookIdMap` (a
+`<storyFile>#<Export>` to id record) to `DocumentationCompiler`/`DocsPipeline`, or
+`resolveDocsConfig` can read a non-default file with its `storybookIdMap` path option. The
+file is generated from `storybook-static/index.json`. Map shape, static-build requirements,
+and serving the docs beside a static Storybook are in the
+[Storybook guide](./workdocs/6d-Storybook.md).
 
 #### Docker and self-hosting
 
@@ -1395,7 +1412,7 @@ import { AngularDocsBuildTarget } from "@decaf-ts/docaf/build";
 | API | Purpose |
 | --- | --- |
 | `DocsPipeline` | Runs the plugin pipeline over a `ts.Program` and returns the generated store, doclets, program, and diagnostics. |
-| `DocumentationCompiler` | One-call `extract()`, `publish()`, and `build()` entry point; accepts project metadata, source roots or include globs, compiler options, `storybookUrl`, `storybookOrigins`, publisher options (including `tutorials`), database, and snapshot identity. |
+| `DocumentationCompiler` | One-call `extract()`, `publish()`, and `build()` entry point; accepts project metadata, source roots or include globs, compiler options, `storybookUrl`, `storybookOrigins`, `storybookIdMap` (`<storyFile>#<Export>` to story id), publisher options (including `tutorials`), database, and snapshot identity. |
 | `DecafPublisher` | Runs prune, sort, signatures, modules, links, tutorials, navigation, pages, search, and persistence over a dataset. |
 | `exportDocsSnapshot` / `hydrateDocsSnapshot` | Serialize a database to `DocsSnapshotV1` and restore it; both validate the snapshot. |
 | `validateDocsSnapshot` | Validates schema shape and cross-table references. |
@@ -1588,7 +1605,81 @@ npm run build-storybook # static site in storybook-static/
 
 `npm run storybook` runs `ng run docaf-storybook:start-storybook`; `npm run build-storybook`
 runs `ng run docaf-storybook:storybook` and writes a static site to `storybook-static/`
-(git-ignored). Story ids and titles are recorded in `.storybook/story-id-map.json`.
+(git-ignored).
+
+#### Story id map
+
+Storybook derives each story's id from its title and export (for example
+`components-docsbrandcomponent--default`), which docaf cannot always reproduce from the source
+path. When `.storybook/story-id-map.json` exists under the project root, docaf auto-detects it
+(no flag is required) and resolves `@story` previews through it. The file is generated from
+the static build's `storybook-static/index.json` and keys every story by its source-relative
+file path and export:
+
+```json
+{
+  "generatedFrom": "storybook-static/index.json",
+  "storyCount": 54,
+  "titles": 37,
+  "map": {
+    "for-angular/components/docs-brand/docs-brand.stories.ts#Default": {
+      "id": "components-docsbrandcomponent--default",
+      "title": "Components/DocsBrandComponent",
+      "name": "Default"
+    }
+  }
+}
+```
+
+The key is `<story file relative to the documented source root>#<Export>`, using forward
+slashes. Only `id` is required; `title` and `name` are informational. The resolver also
+accepts a flat `{ "<file>#<Export>": "<id>" }` object, and an entry value may be either the id
+string or an object carrying an `id`. When a `@story` file and export have no entry, docaf
+falls back to the derived id
+`<kebab(file-basename-without-.stories)>--<kebab(export)>`. Regenerate the map whenever story
+titles or exports change; a stale or missing entry silently falls back to the derived id.
+
+#### Live previews and static Storybook
+
+With `--storybook-url <https-url>`, every `@story` preview that does not declare an explicit
+`@story-iframe` gets the iframe `${url}/iframe.html?id=<storyId>`, where `<storyId>` is the
+mapped id (or the derived fallback). An explicit `@story-iframe` keeps its own URL and still
+has to pass the `--storybook-allow` origin check.
+
+The rendered docs runtime accepts only `https` iframe URLs. To see live stories from a local
+build, serve the generated docs site and the static Storybook from one HTTPS origin, and
+build the docs with that origin as `--storybook-url`. The iframe then loads
+`https://<host>/storybook-static/iframe.html?id=<storyId>` inside `docs/`; because both are
+served from the same origin its allowlist entry is already present. Opening the docs over
+plain `http`, or pointing `--storybook-url` at a non-`https` host, leaves every preview in the
+"Storybook URL is not configured" state.
+
+Build the static catalog first, then run the self-hosted docs build (the build in
+[How to use](./workdocs/5-HowToUse.md)) with `--storybook-url https://<host>` added, and
+serve the repository root so `/docs/` and `/storybook-static/` share the HTTPS origin.
+
+#### Static build requirements
+
+Two settings are required for the Angular stories to render in a static Storybook:
+
+- `tsconfig.storybook.json` must set `"noEmit": false`. Angular's Storybook webpack builder
+  reads the emitted modules; with `noEmit` inherited from the base config it emits empty
+  story modules and the catalog stays blank.
+- `.storybook/preview-head.html` must install a minimal `globalThis.process` shim before the
+  preview modules evaluate:
+
+  ```html
+  <script>
+    window.process = window.process || { env: { NODE_ENV: "development" }, browser: true };
+  </script>
+  ```
+
+  The Decaf packages read `process.env` when their browser-detection heuristic is not met, so
+  without the shim the preview bundle throws while loading.
+
+`DocsStorybookComponent` caches the `SafeResourceUrl` it derives from the preview URL and only
+re-sanitizes when the URL changes, so Angular change detection does not reload the iframe on
+every cycle.
 
 
 ### Community

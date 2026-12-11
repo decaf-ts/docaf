@@ -31,6 +31,7 @@ interface SetupOptions {
   allowedRoots?: readonly string[];
   storybookUrl?: string;
   allowedOrigins?: readonly string[];
+  storyIdMap?: Readonly<Record<string, string>>;
 }
 
 function setup(options: SetupOptions) {
@@ -73,6 +74,7 @@ function setup(options: SetupOptions) {
     allowedRoots: options.allowedRoots ?? [STORYBOOK],
     storybookUrl: options.storybookUrl,
     allowedOrigins: options.allowedOrigins,
+    storyIdMap: options.storyIdMap,
   });
   return { store, component, doclet, context, plugin, diagnostics, componentUid };
 }
@@ -220,6 +222,95 @@ describe("StorybookPlugin previews", () => {
   });
 });
 
+describe("StorybookPlugin story id map", () => {
+  it("uses the mapped id for a known file#export pair", () => {
+    const test = setup({
+      tags: [
+        tag("story", "./widget.stories.ts"),
+        tag("story-export", "Primary"),
+      ],
+      storybookUrl: "https://stories.example.test",
+      storyIdMap: {
+        "widget.stories.ts#Primary": "components-widget--primary",
+      },
+    });
+
+    test.plugin.newDoclet(test.doclet, test.context);
+
+    const previews = test.store.get<DocComponentModel>("componentPreviews");
+    const preview = previews[0] as unknown as Record<string, unknown>;
+    expect(previews).toHaveLength(1);
+    expect(preview).toMatchObject({
+      uid: DocsIds.componentPreview(
+        test.componentUid,
+        "storybook:components-widget--primary"
+      ),
+      name: "components-widget--primary",
+      entry: "components-widget--primary",
+      storybookFile: "widget.stories.ts",
+      storybookExport: "Primary",
+      iframeUrl:
+        "https://stories.example.test/iframe.html?id=components-widget--primary",
+    });
+    expect(test.diagnostics.all).toHaveLength(0);
+  });
+
+  it("falls back to the derived id when the map has no matching key", () => {
+    const test = setup({
+      tags: [
+        tag("story", "./widget.stories.ts"),
+        tag("story-export", "Primary"),
+      ],
+      storyIdMap: {
+        "other.stories.ts#Primary": "other--primary",
+      },
+    });
+
+    test.plugin.newDoclet(test.doclet, test.context);
+
+    const preview = test.store.get("componentPreviews")[0] as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(preview).toMatchObject({
+      name: "widget--primary",
+      entry: "widget--primary",
+    });
+    expect(test.diagnostics.all).toHaveLength(0);
+  });
+
+  it("keeps the explicit @story-iframe id ahead of the map", () => {
+    const test = setup({
+      tags: [
+        tag("story", "./widget.stories.ts"),
+        tag("story-export", "Primary"),
+        tag(
+          "story-iframe",
+          "https://stories.example.test/iframe.html?id=card--fancy"
+        ),
+      ],
+      allowedOrigins: ["https://stories.example.test"],
+      storyIdMap: {
+        "widget.stories.ts#Primary": "components-widget--primary",
+      },
+    });
+
+    test.plugin.newDoclet(test.doclet, test.context);
+
+    const preview = test.store.get("componentPreviews")[0] as unknown as Record<
+      string,
+      unknown
+    >;
+    expect(preview).toMatchObject({
+      entry: "card--fancy",
+      name: "card--fancy",
+      iframeUrl:
+        "https://stories.example.test/iframe.html?id=card--fancy",
+    });
+    expect(test.diagnostics.all).toHaveLength(0);
+  });
+});
+
 describe("StorybookPlugin diagnostics", () => {
   it.each([
     [
@@ -326,6 +417,7 @@ describe("StorybookPlugin pipeline fixtures", () => {
     options: {
       allowedOrigins?: string[];
       storybookUrl?: string;
+      storyIdMap?: Readonly<Record<string, string>>;
     } = {}
   ) {
     return new DocsPipeline({
@@ -334,6 +426,7 @@ describe("StorybookPlugin pipeline fixtures", () => {
       allowedRoots: [STORYBOOK],
       storybookUrl: options.storybookUrl,
       storybookOrigins: options.allowedOrigins,
+      storybookIdMap: options.storyIdMap,
     }).run();
   }
 
@@ -354,6 +447,29 @@ describe("StorybookPlugin pipeline fixtures", () => {
       storybookExport: "Primary",
       iframeUrl:
         "https://stories.example.test/iframe.html?id=widget--primary",
+    });
+  });
+
+  it("forwards the story id map through the pipeline", async () => {
+    const result = await run(WIDGET_FILE, {
+      storybookUrl: "https://stories.example.test",
+      storyIdMap: {
+        "widget.stories.ts#Primary": "components-widget--primary",
+      },
+    });
+    const previews = result.store.get("componentPreviews") as unknown as Array<
+      Record<string, unknown>
+    >;
+
+    expect(result.diagnostics.all).toHaveLength(0);
+    expect(previews).toHaveLength(1);
+    expect(previews[0]).toMatchObject({
+      kind: "storybook",
+      entry: "components-widget--primary",
+      storybookFile: "widget.stories.ts",
+      storybookExport: "Primary",
+      iframeUrl:
+        "https://stories.example.test/iframe.html?id=components-widget--primary",
     });
   });
 

@@ -1,0 +1,6 @@
+<script>
+  // Storybook renders the Angular stories in a browser iframe, but the Decaf
+  // packages read `globalThis.process.env` when their browser heuristic is not
+  // met. Provide a minimal process shim so the preview modules evaluate.
+  window.process = window.process || { env: { NODE_ENV: "development" }, browser: true };
+</script>

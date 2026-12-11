@@ -172,3 +172,82 @@ describe("DocsStorybookComponent iframe hardening", () => {
     expect(component.safeIframeUrl).toBeUndefined();
   });
 });
+
+describe("DocsStorybookComponent safe iframe URL caching", () => {
+  interface SanitizedResource {
+    url: string;
+  }
+
+  let resources: SanitizedResource[];
+
+  const cachingSanitizer = {
+    bypassSecurityTrustResourceUrl(url: string): SanitizedResource {
+      const resource = { url };
+      resources.push(resource);
+      return resource;
+    },
+  };
+
+  function componentForUrl(iframeUrl: string): DocsStorybookComponent {
+    const component = new DocsStorybookComponent(cachingSanitizer as never);
+    component.value = {
+      uid: "card--fancy",
+      title: "Card",
+      framework: "angular",
+      entry: "card--fancy",
+      kind: "storybook",
+      initialProps: {},
+      controls: [],
+      events: [],
+      iframeUrl,
+    } satisfies DocsPreviewEntry;
+    return component;
+  }
+
+  beforeEach(() => {
+    resources = [];
+    setLocation(`${DOCS_ORIGIN}/app/`);
+    setConfig({ storybookOrigins: [STORYBOOK_ORIGIN] });
+  });
+
+  afterEach(() => {
+    delete (globalThis as { location?: unknown }).location;
+    delete (globalThis as { __DOCAF_DOCS_CONFIG__?: unknown })
+      .__DOCAF_DOCS_CONFIG__;
+  });
+
+  it("returns the same SafeResourceUrl for an unchanged URL", () => {
+    const url = `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`;
+    const component = componentForUrl(url);
+
+    const first = component.safeIframeUrl;
+    const second = component.safeIframeUrl;
+
+    expect(first).toBeDefined();
+    expect(second).toBe(first);
+    expect(resources).toHaveLength(1);
+    expect(resources[0].url).toBe(url);
+  });
+
+  it("re-sanitizes after the iframe URL changes", () => {
+    const component = componentForUrl(
+      `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`
+    );
+    const first = component.safeIframeUrl;
+
+    const next = `${STORYBOOK_ORIGIN}/iframe.html?id=card--simple`;
+    component.value = {
+      ...(component.value as DocsPreviewEntry),
+      iframeUrl: next,
+    };
+    const second = component.safeIframeUrl;
+
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
+    expect(resources).toHaveLength(2);
+    expect(resources.map((resource) => resource.url)).toEqual([
+      `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`,
+      next,
+    ]);
+  });
+});

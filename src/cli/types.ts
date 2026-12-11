@@ -305,6 +305,20 @@ export interface ResolvedDocsConfig {
     url?: string;
     /** Allowed origins for explicit `@story-iframe` URLs (https). */
     origins: string[];
+    /**
+     * Absolute path of the Storybook id-map file loaded for this run.
+     *
+     * Set from `--storybook-id-map`; otherwise the auto-discovered
+     * `<root>/.storybook/story-id-map.json` when that file exists. Omitted when no map applies.
+     */
+    idMapPath?: string;
+    /**
+     * Resolved `"file#Export"` to Storybook story-id overrides read from {@link idMapPath}.
+     *
+     * Keys are story file paths (relative to the docs root, forward-slashed) joined to an export
+     * name with `#`; values are the real story ids emitted into Storybook's `index.json`.
+     */
+    idMap?: Record<string, string>;
   };
 
   /** Renderer customization values resolved for this run. */
@@ -456,6 +470,14 @@ export interface DocsCliOptions {
 
   /** Origins allowed for explicit `@story-iframe` URLs. */
   storybookAllow?: string | string[];
+
+  /**
+   * Path (relative to `--cwd`) to a JSON file mapping `"file#Export"` keys to real Storybook story ids.
+   *
+   * When omitted, `<cwd>/.storybook/story-id-map.json` is auto-discovered if it exists; an
+   * explicitly supplied path that does not exist is a configuration error.
+   */
+  storybookIdMap?: string;
 
   /** Logo image path or URL consumed by the renderer branding slot. */
   logo?: string;

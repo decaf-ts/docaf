@@ -40,7 +40,28 @@ function storyBaseName(file: string): string {
     .replace(/\.[cm]?[jt]sx?$/i, "");
 }
 
-function storyIdOf(file: string, exportName: string, iframeUrl?: string): string {
+/**
+ * @description Resolves the Storybook story id for a `@story` export.
+ * @summary Prefers the `id` query parameter of an explicit `@story-iframe` URL, then an entry in
+ * the configured `"file#Export"` id map, and finally a kebab-cased `<component>--<export>` id
+ * derived from the story file (falling back to the documented source file when no story file is
+ * given).
+ * @function storyIdOf
+ * @param {string} [storybookFile] Story file path named by the `@story` tag, when present.
+ * @param {string} sourceFile Source file of the owning component, used when no story file exists.
+ * @param {string} exportName Story export name; an empty value derives the `default` id segment.
+ * @param {string} [iframeUrl] Explicit `@story-iframe` URL whose `id` query parameter wins when present.
+ * @param {Readonly<Record<string, string>>} [idMap] `"file#Export"` to story-id overrides from the config.
+ * @returns {string} The story id used for the preview entry and composed `iframe.html` URL.
+ * @memberOf module:docaf
+ */
+function storyIdOf(
+  storybookFile: string | undefined,
+  sourceFile: string,
+  exportName: string,
+  iframeUrl: string | undefined,
+  idMap?: Readonly<Record<string, string>>
+): string {
   if (iframeUrl) {
     try {
       const id = new URL(iframeUrl).searchParams.get("id");
@@ -49,6 +70,11 @@ function storyIdOf(file: string, exportName: string, iframeUrl?: string): string
       // fall through to the derived id
     }
   }
+  if (storybookFile && idMap) {
+    const mapped = idMap[`${storybookFile}#${exportName}`];
+    if (mapped && mapped.trim().length) return mapped.trim();
+  }
+  const file = storybookFile ?? sourceFile;
   const component = kebab(storyBaseName(file)) || "story";
   const story = kebab(exportName) || "default";
   return `${component}--${story}`;
@@ -90,6 +116,7 @@ function isHttps(value: string): boolean {
  * @property {readonly string[]} [allowedRoots] Directories a `@story` file path must resolve within; file-based stories are rejected when this is empty.
  * @property {string} [storybookUrl] Base URL of a hosted Storybook, used to build `iframe.html` URLs and to allow its origin.
  * @property {readonly string[]} [allowedOrigins] Additional https origins allowed for `@story-iframe`; the origin of `storybookUrl` is always allowed.
+ * @property {Readonly<Record<string, string>>} [storyIdMap] `"file#Export"` to real Storybook story-id overrides; used to replace the derived `<component>--<export>` id when present.
  * @memberOf module:docaf
  */
 export interface StorybookPluginOptions {
@@ -98,14 +125,16 @@ export interface StorybookPluginOptions {
   allowedRoots?: readonly string[];
   storybookUrl?: string;
   allowedOrigins?: readonly string[];
+  storyIdMap?: Readonly<Record<string, string>>;
 }
 
 /**
  * @description BetterDocs plugin that turns Storybook tags on a component doclet into a storybook preview entry.
  * @summary Handles the `@story` (relative story file) and
  * `@story-iframe` (explicit https URL) tags on doclets that also carry an
- * `@component` class, resolving the story id from the file/export name or from
- * the iframe `id` query parameter. The legacy `@storybook`,
+ * `@component` class, resolving the story id from the iframe `id` query parameter,
+ * a configured `"file#Export"` id map, or the file/export name in that order. The legacy
+ * `@storybook`,
  * `@storybook-export`, and `@storybook-iframe` spellings remain accepted as
  * aliases. Story file paths must be relative, must
  * resolve inside one of {@link StorybookPluginOptions.allowedRoots}, and must
@@ -138,6 +167,7 @@ export class StorybookPlugin implements DecafDocsPlugin {
   private readonly roots: string[];
   private readonly storybookUrl?: string;
   private readonly origins: Set<string>;
+  private readonly storyIdMap?: Readonly<Record<string, string>>;
 
   constructor(options: StorybookPluginOptions) {
     this.store = options.store;
@@ -151,6 +181,7 @@ export class StorybookPlugin implements DecafDocsPlugin {
       }
     });
     this.storybookUrl = options.storybookUrl;
+    this.storyIdMap = options.storyIdMap;
     this.origins = new Set(
       (options.allowedOrigins ?? [])
         .map(normalizeOrigin)
@@ -248,9 +279,11 @@ export class StorybookPlugin implements DecafDocsPlugin {
     }
 
     const storyId = storyIdOf(
-      storybookFile ?? component.sourceFile,
+      storybookFile,
+      component.sourceFile,
       exportName,
-      iframeUrl
+      iframeUrl,
+      this.storyIdMap
     );
 
     if (!iframeUrl && this.storybookUrl) {

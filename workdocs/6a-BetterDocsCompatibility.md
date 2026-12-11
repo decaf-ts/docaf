@@ -250,7 +250,9 @@ aliases. New code should use `@story`, `@story-export`, and `@story-iframe`; the
 diagnostic codes keep the `storybook` name because they configure/describe the embedded
 Storybook product.
 
-Story id derivation is `<kebab(story-file-basename-without-.stories)>--<kebab(export)>`.
+Story id resolution prefers the project's `.storybook/story-id-map.json` entry for
+`<storyFile>#<export>`; when there is none, it derives
+`<kebab(story-file-basename-without-.stories)>--<kebab(export)>`. With no map entry,
 `widget.stories.ts` plus `Primary` produces `widget--primary`. The preview record stores
 `kind: "storybook"`, `storybookFile`, `storybookExport`, and `iframeUrl`; the preview uid is
 `component-preview:<componentUid>:storybook:<storyId>`. A class can carry both a native

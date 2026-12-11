@@ -53,7 +53,7 @@ All three commands accept the source, customization, and target options below.
 | `--extractors <names...>` | `angular` | Component extractors (only `angular` is implemented) |
 | `--theme <name>` | built-in stylesheet | TDS-compatible theme name (compatibility only) |
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
-| `--storybook-url <https-url>` | none | Hosted Storybook base used to compose iframe URLs from story ids |
+| `--storybook-url <https-url>` | none | Hosted Storybook base used to compose `iframe.html?id=<mapped story id>` URLs |
 | `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@story-iframe` URLs |
 | `--logo <path-or-url>` | none | Brand logo consumed by the header |
 | `--title <text>` | project name | HTML title and header title |
@@ -113,9 +113,10 @@ docs build.
 options, project metadata, and publisher settings are unchanged. The cache key is a stable
 fingerprint written with the build cache. Renderer configuration changes do not invalidate
 extraction, so switching target options reuses the snapshot. Customization flags are applied
-by the Angular target at build time. `--tutorials` content and `--storybook-url` /
-`--storybook-allow` feed extraction; tutorial definitions are part of the fingerprint, while
-the Storybook URL/origin flags are not. After changing the Storybook values, delete
+by the Angular target at build time. `--tutorials` content, `--storybook-url` /
+`--storybook-allow`, and the auto-detected story id map feed extraction; tutorial definitions
+are part of the fingerprint, while the Storybook URL/origin flags and the id map contents are
+not. After changing the Storybook values or `.storybook/story-id-map.json`, delete
 `.decaf-docs/build-cache.json` (or change a source file) before rebuilding if you need the
 previews regenerated.
 
@@ -352,8 +353,9 @@ Extraction steps:
 2. `StorybookPlugin` reads `@story`, `@story-export`, and `@story-iframe`.
 3. The story file is resolved relative to the documented source file and confined to the
    documented source root. Absolute paths and `..` traversal are rejected.
-4. The story id is derived as `<kebab(file-basename-without-.stories)>--<kebab(export)>`, or
-   taken from the `id` query parameter of an explicit iframe URL.
+4. The story id is the `.storybook/story-id-map.json` mapping for `<storyFile>#<export>` when
+   one exists, otherwise the derived `<kebab(file-basename-without-.stories)>--<kebab(export)>`
+   id (or the `id` query parameter of an explicit iframe URL).
 5. A `DocComponentPreviewModel` with `kind: "storybook"` is written, `component.previewUids`
    is updated, and the record is exported to the snapshot.
 
@@ -378,6 +380,15 @@ decaf docs build \
 `--storybook-url` composes `${base}/iframe.html?id=<storyId>` for stories that do not provide
 an explicit iframe. `--storybook-allow` is the allowlist for `@story-iframe` origins; the
 base URL's origin is added automatically. Both must be `https`.
+
+When a `.storybook/story-id-map.json` exists under the project root, docaf auto-detects it and
+uses its real Storybook ids for `<storyId>`, falling back to the file-name-derived id for
+missing entries. A programmatic build can pass the mapping directly as `storybookIdMap` (a
+`<storyFile>#<Export>` to id record) to `DocumentationCompiler`/`DocsPipeline`, or
+`resolveDocsConfig` can read a non-default file with its `storybookIdMap` path option. The
+file is generated from `storybook-static/index.json`. Map shape, static-build requirements,
+and serving the docs beside a static Storybook are in the
+[Storybook guide](./workdocs/6d-Storybook.md).
 
 #### Docker and self-hosting
 
@@ -455,7 +466,7 @@ import { AngularDocsBuildTarget } from "@decaf-ts/docaf/build";
 | API | Purpose |
 | --- | --- |
 | `DocsPipeline` | Runs the plugin pipeline over a `ts.Program` and returns the generated store, doclets, program, and diagnostics. |
-| `DocumentationCompiler` | One-call `extract()`, `publish()`, and `build()` entry point; accepts project metadata, source roots or include globs, compiler options, `storybookUrl`, `storybookOrigins`, publisher options (including `tutorials`), database, and snapshot identity. |
+| `DocumentationCompiler` | One-call `extract()`, `publish()`, and `build()` entry point; accepts project metadata, source roots or include globs, compiler options, `storybookUrl`, `storybookOrigins`, `storybookIdMap` (`<storyFile>#<Export>` to story id), publisher options (including `tutorials`), database, and snapshot identity. |
 | `DecafPublisher` | Runs prune, sort, signatures, modules, links, tutorials, navigation, pages, search, and persistence over a dataset. |
 | `exportDocsSnapshot` / `hydrateDocsSnapshot` | Serialize a database to `DocsSnapshotV1` and restore it; both validate the snapshot. |
 | `validateDocsSnapshot` | Validates schema shape and cross-table references. |

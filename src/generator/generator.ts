@@ -57,6 +57,8 @@ export interface DocsGeneratorContext {
   storybookUrl?: string;
   /** Origin allow-list for `@story-iframe` URLs, when configured. */
   storybookAllowedOrigins?: readonly string[];
+  /** Storybook `file#Export` to story-id map, when configured. */
+  storybookIdMap?: Readonly<Record<string, string>>;
   /** Factories for the built-in component and Storybook generator plugins. */
   builtin: DocsGeneratorBuiltins;
 }
@@ -140,6 +142,8 @@ export interface CreateDocsGeneratorContextOptions {
   allowedRoots: readonly string[];
   storybookUrl?: string;
   storybookAllowedOrigins?: readonly string[];
+  /** Storybook `file#Export` to story-id map forwarded to the built-in Storybook generator. */
+  storybookIdMap?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -177,6 +181,7 @@ export function createDocsGeneratorContext(
     allowedRoots,
     storybookUrl: options.storybookUrl,
     storybookAllowedOrigins: allowedOrigins,
+    storybookIdMap: options.storybookIdMap,
     builtin: {
       component: () =>
         new ComponentPlugin({
@@ -191,6 +196,7 @@ export function createDocsGeneratorContext(
           allowedRoots,
           storybookUrl: options.storybookUrl,
           allowedOrigins,
+          storyIdMap: options.storybookIdMap,
         }),
     },
   };

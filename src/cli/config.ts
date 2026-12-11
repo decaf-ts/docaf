@@ -140,6 +140,76 @@ function resolveOrigins(
   return [...origins].sort();
 }
 
+/**
+ * @description Resolves the Storybook story-id map used to replace derived story ids with the ids
+ * Storybook actually emits.
+ * @summary Reads an explicit path (resolved relative to `root`) or auto-discovers
+ * `<root>/.storybook/story-id-map.json`. Each entry maps a `"file#Export"` key to a story id and may
+ * be either the id string or an object carrying an `id` field; blank ids are dropped. A
+ * present-but-missing explicit file, malformed JSON, or a non-object payload raises a
+ * `DOCAF_CONFIG_STORYBOOK` error, while a missing auto-discovered file is silently ignored.
+ * @function resolveStorybookIdMap
+ * @param {string} root Directory the relative map path and default discovery resolve against.
+ * @param {string} [value] Explicit map path from `--storybook-id-map`, when provided.
+ * @returns {{ path: string; ids: Record<string, string> } | undefined} The resolved file path and
+ * trimmed `"file#Export"` to id entries, or `undefined` when no map applies.
+ * @throws {DocsBuildError} When the explicit file is missing, is not valid JSON, or is not a
+ * key/value object.
+ * @memberOf module:docaf.cli
+ */
+function resolveStorybookIdMap(
+  root: string,
+  value: string | undefined
+): { path: string; ids: Record<string, string> } | undefined {
+  const explicit = value ? path.resolve(root, value) : undefined;
+  const file = explicit ?? path.join(root, ".storybook", "story-id-map.json");
+  if (!fs.existsSync(file)) {
+    if (explicit) {
+      throw configError(
+        "DOCAF_CONFIG_STORYBOOK",
+        `Storybook id map "${file}" does not exist.`
+      );
+    }
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    throw configError(
+      "DOCAF_CONFIG_STORYBOOK",
+      `--storybook-id-map "${file}" is not valid JSON: ${
+        (error as Error).message
+      }`
+    );
+  }
+  const source =
+    parsed && typeof parsed === "object" && "map" in parsed
+      ? (parsed as { map: unknown }).map
+      : parsed;
+  if (!source || typeof source !== "object") {
+    throw configError(
+      "DOCAF_CONFIG_STORYBOOK",
+      `--storybook-id-map "${file}" must map "file#Export" keys to Storybook ids.`
+    );
+  }
+  const ids: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(
+    source as Record<string, unknown>
+  )) {
+    const id =
+      typeof entry === "string"
+        ? entry
+        : entry &&
+          typeof entry === "object" &&
+          typeof (entry as { id?: unknown }).id === "string"
+        ? (entry as { id: string }).id
+        : undefined;
+    if (id && id.trim().length) ids[key] = id.trim();
+  }
+  return { path: file, ids };
+}
+
 function resolveNavLinks(
   values: string | string[] | undefined
 ): Array<{ label: string; url: string }> {
@@ -402,6 +472,7 @@ export function resolveDocsConfig(
       storybookOrigins.push(baseOrigin);
     storybookOrigins.sort();
   }
+  const storybookIdMap = resolveStorybookIdMap(root, options.storybookIdMap);
 
   const customization = {
     logo: assertNonEmpty(
@@ -504,6 +575,9 @@ export function resolveDocsConfig(
     storybook: {
       url: storybookUrl,
       origins: storybookOrigins,
+      ...(storybookIdMap
+        ? { idMapPath: storybookIdMap.path, idMap: storybookIdMap.ids }
+        : {}),
     },
     customization,
     storage: {

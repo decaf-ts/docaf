@@ -54,6 +54,8 @@ export interface DocsPipelineOptions {
   compatibility?: boolean;
   storybookUrl?: string;
   storybookOrigins?: readonly string[];
+  /** Storybook `file#Export` to story-id map forwarded to the Storybook generator, when configured. */
+  storybookIdMap?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -258,6 +260,7 @@ export class DocsPipeline {
       allowedRoots,
       storybookUrl: this.options.storybookUrl,
       storybookAllowedOrigins: this.options.storybookOrigins,
+      storybookIdMap: this.options.storybookIdMap,
     });
     const generatorPlugins = instantiateGeneratorPlugins(
       this.options.generatorPlugins ?? DEFAULT_GENERATOR_REGISTRATIONS,

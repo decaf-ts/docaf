@@ -46,6 +46,10 @@ export class DocsStorybookComponent extends DocsBlockBase implements OnDestroy {
   expanded = false;
 
   private timer?: ReturnType<typeof setTimeout>;
+  /** Memoized trust-wrapped iframe URL, rebuilt only when {@link safeUrlSource} changes. */
+  private safeUrl?: SafeResourceUrl;
+  /** The raw URL {@link safeUrl} was derived from, used to avoid needless re-wrapping. */
+  private safeUrlSource?: string;
 
   constructor(private readonly sanitizer: DomSanitizer) {
     super();
@@ -68,9 +72,21 @@ export class DocsStorybookComponent extends DocsBlockBase implements OnDestroy {
     return this.validatedUrl?.href;
   }
 
+  /**
+   * The validated iframe URL wrapped for Angular's `[src]` binding.
+   *
+   * The wrapped {@link SafeResourceUrl} is memoized and only recomputed when the underlying
+   * {@link iframeUrl} changes, so change detection does not hand Angular a fresh object on every
+   * cycle and force the iframe to reload. Returns `undefined` when no URL is resolved.
+   */
   get safeIframeUrl(): SafeResourceUrl | undefined {
     const url = this.iframeUrl;
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : undefined;
+    if (!url) return undefined;
+    if (url !== this.safeUrlSource) {
+      this.safeUrlSource = url;
+      this.safeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    }
+    return this.safeUrl;
   }
 
   /**
