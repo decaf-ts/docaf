@@ -53,3 +53,20 @@
   max-width: 100%;
   overflow-x: auto;
 }
+
+.docs-section-title {
+  scroll-margin-top: calc(var(--docs-header-height, 3.5rem) + 0.75rem);
+}
+.docs-heading-anchor {
+  margin-inline-start: 0.4rem;
+  color: var(--docs-muted, #5c6775);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--docs-motion, 120ms ease);
+}
+.docs-section-title:hover .docs-heading-anchor,
+.docs-heading-anchor:focus-visible {
+  opacity: 1;
+  color: var(--docs-accent, #1f5fbf);
+}

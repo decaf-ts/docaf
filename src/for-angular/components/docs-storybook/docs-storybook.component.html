@@ -1,5 +1,5 @@
 @if (isRenderable) {
-  <section class="docs-storybook" aria-label="Storybook story">
+  <section class="docs-storybook" id="docs-storybook" aria-label="Storybook story">
     <header class="docs-storybook-header">
       <div class="docs-storybook-heading">
         <h2>{{ title }}</h2>
@@ -33,10 +33,19 @@
       </div>
     </header>
     @if (!iframeUrl) {
-      <p class="docs-storybook-missing" role="status">
-        Storybook URL is not configured for this story.
-        <span>Pass <code>--storybook-url</code> when building the docs, or add an <code>@story-iframe</code> URL.</span>
-      </p>
+      <div class="docs-storybook-missing" role="status">
+        <p class="docs-storybook-missing-title">This story is not available in this build</p>
+        <p>The interactive example was not included with this documentation build. You can still read the story source and the component reference.</p>
+        <p class="docs-storybook-missing-meta">
+          <span>Story <code>{{ storyName }}</code></span>
+          @if (storybookFile) {
+            <span>Source <code>{{ storybookFile }}</code></span>
+          }
+        </p>
+        <p class="docs-storybook-missing-actions">
+          <a [routerLink]="[]" fragment="section-source">View component source</a>
+        </p>
+      </div>
     } @else {
       <div class="docs-storybook-frame" [class.docs-storybook-expanded]="expanded">
         @if (loading) {
@@ -49,7 +58,7 @@
           <iframe
             [src]="safeIframeUrl"
             [attr.title]="iframeTitle"
-            sandbox="allow-scripts"
+            sandbox="allow-scripts allow-same-origin"
             referrerpolicy="no-referrer"
             loading="lazy"
             (load)="onLoad()"
@@ -59,7 +68,7 @@
           <iframe
             [src]="safeIframeUrl"
             [attr.title]="iframeTitle"
-            sandbox="allow-scripts allow-same-origin"
+            sandbox="allow-scripts"
             referrerpolicy="no-referrer"
             loading="lazy"
             (load)="onLoad()"

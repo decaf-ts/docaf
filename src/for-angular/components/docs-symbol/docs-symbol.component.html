@@ -9,6 +9,9 @@
   @if (summaryHtml) {
     <div class="docs-symbol-summary docs-prose" [innerHTML]="summaryHtml"></div>
   }
+  @if (editUrl) {
+    <a class="docs-symbol-edit" [href]="editUrl" target="_blank" rel="noopener noreferrer">Edit this page</a>
+  }
   @for (block of extras; track $index) {
     <ng-container *docsSlot="leafSlot(block)">
       <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>

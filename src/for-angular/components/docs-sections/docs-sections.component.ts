@@ -1,4 +1,5 @@
 import { Component } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { DocsChildrenComponent } from "../docs-children/docs-children.component";
 import { DocsSignatureComponent } from "../docs-signature/docs-signature.component";
 import { DocsMembersComponent } from "../docs-members/docs-members.component";
@@ -29,6 +30,7 @@ import type { DocsSectionEntry, DocsSourceViewEntry } from "../../../ui/views/Do
   selector: "docs-sections",
   standalone: true,
   imports: [
+    RouterLink,
     DocsSlot,
     DocsChildrenComponent, 
     DocsSignatureComponent, 

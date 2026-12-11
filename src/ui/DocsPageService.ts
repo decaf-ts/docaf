@@ -163,12 +163,12 @@ export class DocsPageService {
   /**
    * @description Resolves a raw path to the page record serving it.
    * @summary Normalizes the path with the canonical route rules, then resolves
-   * in order: a direct page-route match, a route record mapping, the "home"
-   * page, and finally the first page by order. Throws only when the snapshot
-   * has no pages at all.
+   * a direct page-route match, then a route record mapping, and finally the
+   * "home" page when the path is the site root. Any other unresolved route
+   * throws so the host can render its not-found view.
    * @param {string} path - raw route or URL path (hash and query are ignored).
    * @returns {Promise<DocPageModel>} the page record serving the normalized route.
-   * @throws {NotFoundError} when the database contains no pages.
+   * @throws {NotFoundError} when no page serves the normalized route.
    */
   async resolvePage(path: string): Promise<DocPageModel> {
     const route = normalizeRoute(path);
@@ -185,9 +185,7 @@ export class DocsPageService {
     const home = pages
       .filter((page) => page.kind === "home")
       .sort(byOrderThenUid)[0];
-    if (home) return home;
-    const fallback = [...pages].sort(byOrderThenUid)[0];
-    if (fallback) return fallback;
+    if (route === "/" && home) return home;
     throw new NotFoundError(`No documentation page matches route "${route}"`);
   }
 
@@ -337,11 +335,16 @@ export class DocsPageService {
         { label: page.title },
       ],
     });
+    const rootSource = await this.sourceFor(context.rootDoclet);
     const header = new DocsPageHeaderView({
       title: page.title,
       kind: page.kind,
       category: context.rootDoclet?.category,
       summary: text(context.rootDoclet?.summary),
+      sourceFile:
+        context.rootDoclet?.sourceId && rootSource.fileName !== "unknown"
+          ? rootSource.fileName
+          : undefined,
     });
     const sections = new DocsPageSectionsView({ items: context.sections });
     const related = new DocsRelatedSymbolsView({
@@ -699,6 +702,13 @@ export class DocsPageService {
       }));
   }
 
+  /**
+   * @description Builds the live-preview record for a page's component.
+   * @summary Falls back to a placeholder entry when the page has no component
+   * and includes the backing source file for the "view source" link.
+   * @param {DocPageModel} page - the page whose preview is built.
+   * @returns {Promise<DocsPreviewEntry>} the preview payload.
+   */
   private async previewFor(page: DocPageModel): Promise<DocsPreviewEntry> {
     const component = await this.componentForPage(page);
     if (!component)
@@ -811,6 +821,7 @@ export class DocsPageService {
       storybookFile: preview?.storybookFile,
       storybookExport: preview?.storybookExport,
       iframeUrl: preview?.iframeUrl,
+      sourceFile: component.sourceFile,
     };
   }
 
@@ -839,31 +850,76 @@ export class DocsPageService {
     };
   }
 
+  /**
+   * @description Builds the home page's explore sections, one per page kind.
+   * @summary Groups non-home, non-not-found pages by kind, orders the groups by
+   * a fixed kind rank, sorts each group's members alphabetically, and records
+   * the group size and preview limit for the home cards.
+   * @returns {Promise<DocsSectionEntry[]>} the ordered explore sections.
+   */
   private async exploreSections(): Promise<DocsSectionEntry[]> {
     const entries: DocsSectionEntry[] = [];
     const pages = await this.database.pages.select().execute();
-    const groups: Record<string, DocsMemberEntry[]> = {};
+    const labels: Record<string, string> = {
+      tutorial: "Tutorials",
+      page: "Guides",
+      component: "Components",
+      class: "Classes",
+      interface: "Interfaces",
+      function: "Functions",
+      module: "Modules",
+      namespace: "Namespaces",
+      typedef: "Types",
+      enum: "Enums",
+      mixin: "Mixins",
+      external: "Externals",
+      source: "Sources",
+    };
+    const rank: Record<string, number> = {
+      tutorial: 0,
+      page: 1,
+      component: 2,
+      class: 3,
+      interface: 4,
+      function: 5,
+      module: 6,
+      namespace: 7,
+      typedef: 8,
+      enum: 9,
+      mixin: 10,
+      external: 11,
+      source: 12,
+    };
+    const groups = new Map<string, DocsMemberEntry[]>();
     for (const page of pages) {
-      if (page.kind === "home") continue;
-      const group = page.kind === "component" ? "Components" : page.kind === "tutorial" ? "Tutorials" : "API";
-      groups[group] = groups[group] ?? [];
-      groups[group].push({
+      if (page.kind === "home" || page.kind === "notfound") continue;
+      const key = page.kind || "other";
+      const list = groups.get(key) ?? [];
+      list.push({
         uid: page.uid,
         name: page.title,
         kind: page.kind,
         route: page.route,
       });
+      groups.set(key, list);
     }
-    for (const [title, members] of Object.entries(groups).sort(([a], [b]) =>
-      a.localeCompare(b)
-    )) {
+    const ordered = [...groups.entries()].sort(
+      ([a], [b]) =>
+        (rank[a] ?? 99) - (rank[b] ?? 99) ||
+        (labels[a] ?? a).localeCompare(labels[b] ?? b)
+    );
+    for (const [key, members] of ordered) {
+      const title =
+        labels[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1)}s`;
+      members.sort((a, b) => a.name.localeCompare(b.name));
       entries.push({
-        uid: `home:${title}`,
-        key: title.toLowerCase(),
+        uid: `home:${key}`,
+        key,
         kind: "members",
         title,
-        members: members.sort((a, b) => a.name.localeCompare(b.name)),
-        content: `Browse the ${title.toLowerCase()} in this documentation set.`,
+        count: members.length,
+        previewLimit: 6,
+        members,
       });
     }
     return entries;

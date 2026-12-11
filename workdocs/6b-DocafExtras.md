@@ -283,45 +283,63 @@ The Angular target builds a standalone static app from the snapshot. It is assem
 
 #### Theming
 
-The renderer is themeable with CSS files, matching the BetterDocs `css` customization key.
-Pass one or more local stylesheets (or `https` URLs) with `--css`:
+The renderer ships a three-tier token contract and four complete themes. Token values are
+declared once and resolved through the tiers:
+
+| Tier | Examples | Owned by |
+| --- | --- | --- |
+| Primitive | `--docaf-color-blue-600`, `--docaf-space-4`, `--docaf-radius-2` | core |
+| Semantic | `--docs-bg`, `--docs-surface`, `--docs-border`, `--docs-text`, `--docs-accent`, `--docs-code-bg`, `--docs-focus-ring` | theme |
+| Component | `--docs-header-height`, `--docs-preview-stage-bg`, `--docs-code-bg`, `--docs-focus-ring` | component + theme |
+
+The shipped themes are selected from the header picker (or by setting `data-theme` on
+`<html>`) and persisted in `localStorage("docs-theme")`; `dark` is also the default when the
+OS prefers a dark colour scheme:
+
+| `data-theme` | Colour scheme | Notes |
+| --- | --- | --- |
+| `light` | light | default light palette |
+| `dark` | dark | night palette; also follows `prefers-color-scheme` |
+| `solar` | light | warm, high-readability palette |
+| `contrast` | dark | high-contrast black and yellow palette |
+
+Every generated site includes a token reference at `#/theming` (for this repository,
+`./docs/index.html#/theming`) listing the tiers, semantic tokens, and shipped themes.
+
+Themes and brand overrides are also CSS files, matching the BetterDocs `css` customization
+key. Pass one or more local stylesheets (or `https` URLs) with `--css`:
 
 ```bash
 docaf build --css ./workdocs/assets/brand.css
 ```
 
 Local stylesheets are copied into the site root and linked after the built-in stylesheet, so
-they win on equal specificity. The built-in stylesheet exposes design tokens for the whole
-UI, including:
-
-- surfaces and text: `--docs-bg`, `--docs-bg-elevated`, `--docs-surface`,
-  `--docs-surface-strong`, `--docs-text`, `--docs-text-strong`, `--docs-muted`;
-- accents and states: `--docs-accent`, `--docs-accent-contrast`, `--docs-accent-soft`,
-  `--docs-danger`, `--docs-border`, `--docs-border-strong`;
-- typography and layout: `--docs-font-body`, `--docs-font-mono`, `--docs-text-xs` through
-  `--docs-text-2xl`, `--docs-header-height`, `--docs-content-max`, `--docs-space-1` through
-  `--docs-space-7`, `--docs-radius-sm`, `--docs-radius`, `--docs-radius-lg`;
-- code blocks: `--docs-code-bg`, `--docs-code-toolbar`, `--docs-code-toolbar-text`,
-  `--docs-code-text`, `--docs-code-border`, `--docs-code-control-*`, `--docs-code-gutter-*`,
-  and `--docs-code-keyword`, `--docs-code-string`, `--docs-code-number`,
-  `--docs-code-comment`, `--docs-code-type`, `--docs-code-function`;
-- motion and focus: `--docs-motion`, `--docs-focus-ring`, `--docs-shadow`.
-
-Override tokens under `:root` (or `[data-theme="dark"]` for dark-only changes); every
-component rule is also a normal class selector, so a theme can replace a component layout
-without forking the renderer. An example:
+they win on equal specificity. Override the semantic tier and leave primitives to the core;
+component tokens stay owned by the component and are overridden only when the component is
+intentionally restyled. An example:
 
 ```css
 :root {
-  --docs-accent: #b45309;
-  --docs-accent-soft: #fff7ed;
-  --docs-radius: 2px;
-  --docs-font-body: "IBM Plex Sans", sans-serif;
+  --docs-accent: var(--docaf-color-blue-600);
+  --docs-accent-soft: var(--docaf-color-slate-50);
+  --docs-radius: var(--docaf-radius-1);
+}
+:root[data-theme="dark"] {
+  --docs-accent: var(--docaf-color-blue-400);
 }
 .docs-mermaid {
   border-style: dashed;
 }
 ```
+
+Additional tokens remain available: surfaces and text (`--docs-bg`, `--docs-surface`,
+`--docs-text`, `--docs-muted`, ...), accents and states (`--docs-accent-*`, `--docs-danger`,
+`--docs-border*`), typography and layout (`--docs-font-*`, `--docs-text-xs` through
+`--docs-text-2xl`, `--docs-space-*`, `--docs-radius-*`, `--docs-header-height`,
+`--docs-content-max`), code blocks (`--docs-code-*`), and motion/focus (`--docs-motion`,
+`--docs-focus-ring`). Plugins contribute themes and panels; see
+[PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md) for the `@theme`/`@panel` contributions, the
+slot map, and a runnable theme + panel plugin example.
 
 #### `@story` pipeline
 

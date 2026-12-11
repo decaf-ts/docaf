@@ -98,3 +98,23 @@
     transition: none;
   }
 }
+
+.docs-theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--docs-muted, #5c6775);
+  font-size: var(--docs-text-xs, 0.75rem);
+}
+.docs-theme-select {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--docs-border, #e3e6eb);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-bg, #ffffff);
+  color: var(--docs-text, #1b232d);
+  font: inherit;
+  font-size: var(--docs-text-sm, 0.8125rem);
+}
+.docs-theme-select:focus-visible {
+  border-color: var(--docs-accent, #1f5fbf);
+}

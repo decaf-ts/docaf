@@ -3,6 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { AngularDocsBuildTarget } from "../../src/build/AngularDocsBuildTarget";
 import type { DocsBuildContext } from "../../src/build/DocsBuildTarget";
+import type { DocsSnapshotV1 } from "../../src/snapshot";
 import {
   REPO_ROOT,
   cleanupTempDirs,
@@ -214,8 +215,11 @@ describe("AngularDocsBuildTarget prepare", () => {
     expect(fs.existsSync(path.join(appDir, "tsconfig.app.json"))).toBe(true);
     expect(fs.existsSync(path.join(appDir, "src", "main.ts"))).toBe(true);
     expect(
-      fs.existsSync(path.join(appDir, "public", "assets", "docs", "snapshot.json"))
+      fs.existsSync(path.join(appDir, "public", "assets", "docs", "snapshot.js"))
     ).toBe(true);
+    expect(
+      fs.existsSync(path.join(appDir, "public", "assets", "docs", "snapshot.json"))
+    ).toBe(false);
     expect(
       fs.existsSync(path.join(appDir, "public", "assets", "i18n", "en.json"))
     ).toBe(true);
@@ -257,21 +261,144 @@ describe("AngularDocsBuildTarget prepare", () => {
     expect(snapshotScript).toContain(
       "globalThis.__DOCAF_DOCS_SNAPSHOT__ = JSON.parse("
     );
-    expect(evaluatedGlobal(snapshotScript).__DOCAF_DOCS_SNAPSHOT__).toEqual(
-      snapshot
+
+    const emitted = evaluatedGlobal(snapshotScript)
+      .__DOCAF_DOCS_SNAPSHOT__ as DocsSnapshotV1;
+
+    // prepare() appends a generated "Theming" reference page. Strip those
+    // generated records so the rest of the payload can be compared to the
+    // untouched input snapshot; any other mutation would still fail here.
+    const generatedPageUids = new Set(["page:theming"]);
+    const generatedSectionUids = new Set(["section:theming:tokens"]);
+    const generatedRouteUids = new Set(["route:/theming"]);
+    const generatedSearchUids = new Set(["search:theming"]);
+    const generatedNavigationUids = new Set(["navigation-item:main:theming"]);
+
+    const generated = JSON.parse(JSON.stringify(emitted)) as DocsSnapshotV1;
+    generated.tables.pages = generated.tables.pages.filter(
+      (page) => !generatedPageUids.has(page.uid)
     );
+    generated.tables.sections = generated.tables.sections.filter(
+      (section) => !generatedSectionUids.has(section.uid)
+    );
+    generated.tables.routes = generated.tables.routes.filter(
+      (route) => !generatedRouteUids.has(route.uid)
+    );
+    generated.tables.search = generated.tables.search.filter(
+      (entry) => !generatedSearchUids.has(entry.uid)
+    );
+    generated.tables.navigation = generated.tables.navigation
+      .filter((item) => !generatedNavigationUids.has(item.uid))
+      .map((item) =>
+        item.childUids
+          ? {
+              ...item,
+              childUids: item.childUids.filter(
+                (uid) => !generatedNavigationUids.has(uid)
+              ),
+            }
+          : item
+      );
+
+    expect(generated).toEqual(snapshot);
+
+    const themingPage = emitted.tables.pages.find(
+      (page) => page.uid === "page:theming"
+    );
+    expect(themingPage).toMatchObject({
+      uid: "page:theming",
+      title: "Theming",
+      kind: "page",
+      route: "/theming",
+      routeId: "route:/theming",
+      navigationUid: "navigation:main",
+      sectionUids: ["section:theming:tokens"],
+    });
+    const themingSection = emitted.tables.sections.find(
+      (section) => section.uid === "section:theming:tokens"
+    );
+    expect(themingSection).toMatchObject({
+      uid: "section:theming:tokens",
+      pageUid: "page:theming",
+      key: "tokens",
+      kind: "markdown",
+      title: "Design tokens",
+    });
+    expect(themingSection?.content).toContain("## Token tiers");
+    expect(themingSection?.content).toContain("--docs-bg");
+    const themingRoute = emitted.tables.routes.find(
+      (route) => route.uid === "route:/theming"
+    );
+    expect(themingRoute).toMatchObject({
+      uid: "route:/theming",
+      route: "/theming",
+      pageUid: "page:theming",
+      kind: "page",
+      name: "Theming",
+    });
+    const themingSearch = emitted.tables.search.find(
+      (entry) => entry.uid === "search:theming"
+    );
+    expect(themingSearch).toMatchObject({
+      uid: "search:theming",
+      name: "Theming",
+      route: "/theming",
+    });
     expect(i18nScript).toContain(
       "globalThis.__DOCAF_DOCS_I18N__ = JSON.parse("
     );
     expect(evaluatedGlobal(i18nScript).__DOCAF_DOCS_I18N__).toEqual({ en });
 
-    expect(appConfig).toContain('location.protocol !== "file:"');
     expect(appConfig).toContain("__DOCAF_DOCS_SNAPSHOT__");
     expect(appConfig).toContain(
-      "new DocsAngularRuntime(DOCS_PREVIEWS as any, fileSnapshot())"
+      "new DocsAngularRuntime(DOCS_PREVIEWS as any, embeddedSnapshot())"
     );
+    expect(appConfig).not.toContain("fileSnapshot()");
     expect(appConfig).toContain("__DOCAF_DOCS_I18N__");
     expect(appConfig).not.toContain("assets/i18n/en.json");
+  });
+
+  it("adds the Theming navigation item when the snapshot has a root navigation item", async () => {
+    const snapshot = cloneFixture();
+    snapshot.tables.navigation.push({
+      uid: "navigation-item:main:root",
+      navigationUid: "navigation:main",
+      label: "Docs",
+      kind: "root",
+      order: -1,
+      childUids: [],
+    } as (typeof snapshot.tables.navigation)[number]);
+    const fixture = project("docaf-target-theming-nav-", snapshot);
+    const target = targetFor(fixture.root);
+
+    await target.prepare(fixture.context);
+
+    const appDir = path.join(
+      fixture.context.outputDirectory,
+      ".docaf-angular-app"
+    );
+    const emitted = evaluatedGlobal(
+      fs.readFileSync(
+        path.join(appDir, "public", "assets", "docs", "snapshot.js"),
+        "utf8"
+      )
+    ).__DOCAF_DOCS_SNAPSHOT__ as DocsSnapshotV1;
+
+    const root = emitted.tables.navigation.find(
+      (item) => item.uid === "navigation-item:main:root"
+    );
+    expect(root?.childUids).toContain("navigation-item:main:theming");
+    const themingNavigation = emitted.tables.navigation.find(
+      (item) => item.uid === "navigation-item:main:theming"
+    );
+    expect(themingNavigation).toMatchObject({
+      uid: "navigation-item:main:theming",
+      navigationUid: "navigation:main",
+      label: "Theming",
+      kind: "page",
+      route: "/theming",
+      parentUid: "navigation-item:main:root",
+    });
   });
 
   it("generates a synthetic preview when the component source cannot be imported", async () => {

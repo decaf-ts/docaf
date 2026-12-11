@@ -1,12 +1,12 @@
 @if (isRenderable) {
-  <section class="docs-preview" aria-label="Live component preview">
+  <section class="docs-preview" aria-label="Component preview">
     <header class="docs-preview-header">
       <h2>{{ preview?.title ?? "Preview" }}</h2>
       @if (preview?.framework) {
         <span class="docs-preview-framework">{{ preview?.framework }}</span>
       }
     </header>
-    @if (preview?.controls?.length) {
+    @if (canRenderLive && preview?.controls?.length) {
       <div class="docs-preview-controls" role="group" aria-label="Preview inputs">
         @for (control of preview?.controls; track control.name) {
           <label class="docs-preview-control">
@@ -40,20 +40,35 @@
       </div>
     }
     <div class="docs-preview-stage">
-      @if (loading) {
-        <p class="docs-preview-loading" role="status">Loading preview…</p>
-      }
-      @if (error) {
-        <p class="docs-preview-error" role="alert">{{ error }}</p>
-      }
-      <div #previewHost class="docs-preview-host"></div>
-      @if (!hasComponent && !error && !loading) {
-        <p class="docs-preview-fallback">
-          No executable preview registered for <code>{{ preview?.entry }}</code>.
-        </p>
+      @if (canRenderLive) {
+        @if (loading) {
+          <p class="docs-preview-loading" role="status">Loading preview…</p>
+        }
+        @if (error) {
+          <p class="docs-preview-error" role="alert">{{ error }}</p>
+        }
+        <div #previewHost class="docs-preview-host"></div>
+        @if (!hasComponent && !error && !loading) {
+          <div class="docs-preview-unavailable" role="status">
+            <p class="docs-preview-unavailable-title">Live preview unavailable in this build</p>
+            <p>This component needs a running Angular preview bundle. Browse its story or source instead.</p>
+          </div>
+        }
+      } @else {
+        <div class="docs-preview-unavailable" role="status">
+          <p class="docs-preview-unavailable-title">Preview not available for this component</p>
+          <p>This component is documented from its type metadata. See the story or source below for the full example.</p>
+        </div>
       }
     </div>
-    @if (preview?.events?.length) {
+    @if (sourceFile) {
+      <p class="docs-preview-links">
+        <span>Source <code>{{ sourceFile }}</code></span>
+        <a [routerLink]="[]" fragment="section-source">View source</a>
+        <a [routerLink]="[]" fragment="docs-storybook">Open story</a>
+      </p>
+    }
+    @if (canRenderLive && preview?.events?.length) {
       <div class="docs-preview-events">
         <div class="docs-preview-events-header">
           <h3>Events</h3>

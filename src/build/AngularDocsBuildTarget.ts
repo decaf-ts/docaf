@@ -159,7 +159,10 @@ export interface AngularDocsBuildTargetOptions {
  * directly), copies the snapshot and i18n assets into the app's public folder, and links
  * node_modules when possible. During the build it spawns the resolved `ng` binary, then copies
  * the produced `dist/browser` output back into the output directory, removing any stale files
- * except the app scaffold. Errors are reported as {@link DocsBuildError} diagnostics.
+ * except the app scaffold and the copied Storybook. Preparation also wires a project's prebuilt
+ * `storybook-static` into the site, appends a generated "Theming" reference page, and injects a
+ * boot skeleton that is removed once the Angular app boots. Errors are reported as
+ * {@link DocsBuildError} diagnostics.
  *
  * Allowlisted plugins are bundled at build time rather than loaded at runtime: preparation copies
  * each plugin's static assets under `assets/plugins/<pluginId>`, merges its theme stylesheets and
@@ -252,9 +255,9 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
   /**
    * Reads the snapshot and scaffolds the throwaway Angular application.
    *
-   * Copies the docs snapshot into the app's public assets, emits both the
-   * `snapshot.json` file and the `snapshot.js`/`en.js` data scripts used by the file-protocol
-   * runtime, writes the app scaffold (angular.json, tsconfig, main.ts, root component, app
+   * Embeds the docs snapshot in the app's public assets as a single `snapshot.js` data script
+   * (no separate `snapshot.json`) and emits the `en.js` i18n data script, both consumed by the
+   * file-protocol runtime, writes the app scaffold (angular.json, tsconfig, main.ts, root component, app
    * config, routes, index.html, styles, preview registry with synthetic preview components),
    * copies i18n assets, and links `node_modules` into the scaffold when the project layout
    * allows it. The scaffold lives under `<output>/.docaf-angular-app`.
@@ -285,10 +288,8 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       recursive: true,
     });
 
-    await fs.copyFile(
-      context.snapshotPath,
-      path.join(appDir, "public", "assets", "docs", "snapshot.json")
-    );
+    await this.wireStorybook(context, context.outputDirectory);
+    this.addThemingPage();
     await this.writeDataScript(
       path.join(appDir, "public", "assets", "docs", "snapshot.js"),
       "__DOCAF_DOCS_SNAPSHOT__",
@@ -662,6 +663,156 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     }
   }
 
+  /**
+   * @description Adds the generated "Theming" reference page to the snapshot
+   * when it is not already present.
+   * @summary Registers the page, its markdown section, route, navigation item,
+   * and search entry so the shipped theme contract and semantic tokens are
+   * discoverable in the generated site.
+   */
+  private addThemingPage(): void {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    const pageUid = "page:theming";
+    if (snapshot.tables.pages.some((page) => page.uid === pageUid)) return;
+    const content = [
+      "Docaf themes are token manifests, not selector patches. Every themed value is declared once and resolved through three tiers.",
+      "",
+      "## Token tiers",
+      "",
+      "| Tier | Examples | Owned by |",
+      "| --- | --- | --- |",
+      "| Primitive | `--docaf-color-blue-600`, `--docaf-space-4`, `--docaf-radius-2` | Core |",
+      "| Semantic | `--docs-bg`, `--docs-text`, `--docs-accent`, `--docs-surface`, `--docs-border` | Theme |",
+      "| Component | `--docs-header-height`, `--docs-preview-stage-bg`, `--docs-code-bg`, `--docs-focus-ring` | Component + theme |",
+      "",
+      "## Semantic tokens",
+      "",
+      "| Token | Purpose |",
+      "| --- | --- |",
+      "| `--docs-bg` | Page background |",
+      "| `--docs-surface` | Raised or muted panels |",
+      "| `--docs-border` | Default borders |",
+      "| `--docs-text` | Body text |",
+      "| `--docs-text-strong` | Headings |",
+      "| `--docs-muted` | Secondary text |",
+      "| `--docs-accent` | Links, actions and focus |",
+      "| `--docs-accent-soft` | Accent tint |",
+      "| `--docs-code-bg` | Code blocks |",
+      "| `--docs-focus-ring` | Keyboard focus ring |",
+      "",
+      "## Shipped themes",
+      "",
+      "| `data-theme` | Colour scheme | Notes |",
+      "| --- | --- | --- |",
+      "| `light` | light | Default light theme |",
+      "| `dark` | dark | Night theme, also follows `prefers-color-scheme` |",
+      "| `solar` | light | Warm, high-readability theme |",
+      "| `contrast` | dark | High-contrast black and yellow theme |",
+      "",
+      "The selected theme is persisted under `localStorage(\"docs-theme\")`. Plugins can add a theme by contributing a stylesheet that maps the semantic tier onto primitives.",
+    ].join("\n");
+    const sectionUid = "section:theming:tokens";
+    snapshot.tables.sections.push({
+      uid: sectionUid,
+      pageUid,
+      key: "tokens",
+      kind: "markdown",
+      title: "Design tokens",
+      content,
+      order: 0,
+      navigationUid: "navigation:main",
+      docletUids: [],
+    } as (typeof snapshot.tables.sections)[number]);
+    snapshot.tables.pages.push({
+      uid: pageUid,
+      title: "Theming",
+      kind: "page",
+      route: "/theming",
+      layoutId: "layout:docs.layout.page",
+      routeId: "route:/theming",
+      navigationUid: "navigation:main",
+      order: 0,
+      docletUids: [],
+      sectionUids: [sectionUid],
+    } as (typeof snapshot.tables.pages)[number]);
+    snapshot.tables.routes.push({
+      uid: "route:/theming",
+      route: "/theming",
+      pageUid,
+      kind: "page",
+      name: "Theming",
+      legacyRoutes: [],
+    } as (typeof snapshot.tables.routes)[number]);
+    const root = snapshot.tables.navigation.find(
+      (item) => item.kind === "root"
+    );
+    if (root && !snapshot.tables.navigation.some((item) => item.uid === "navigation-item:main:theming")) {
+      snapshot.tables.navigation.push({
+        uid: "navigation-item:main:theming",
+        navigationUid: "navigation:main",
+        label: "Theming",
+        kind: "page",
+        route: "/theming",
+        order: 9000,
+        parentUid: root.uid,
+        childUids: [],
+      } as (typeof snapshot.tables.navigation)[number]);
+      root.childUids = [...(root.childUids ?? []), "navigation-item:main:theming"];
+    }
+    snapshot.tables.search.push({
+      uid: "search:theming",
+      docletUid: "doclet:@decaf-ts/docaf:DocsPageService",
+      name: "Theming",
+      longname: "Theming",
+      kind: "tutorial",
+      summary: "Theme contract, semantic tokens and shipped themes.",
+      route: "/theming",
+      rank: 100,
+      tokens: ["theming", "theme", "tokens", "design", "light", "dark", "solar", "contrast"],
+    } as (typeof snapshot.tables.search)[number]);
+  }
+
+  /**
+   * @description Copies a project's prebuilt Storybook into the generated site
+   * and points storybook previews at the copied `iframe.html`.
+   * @summary No-op when the project has no `storybook-static` directory. The
+   * iframe URL honors the configured base href so the storybook works over
+   * `file://` and under a sub-path.
+   * @param {DocsBuildContext} context - the active build context.
+   * @param {string} outputDirectory - the site output directory.
+   * @returns {Promise<void>} resolves when the storybook is wired.
+   */
+  private async wireStorybook(
+    context: DocsBuildContext,
+    outputDirectory: string
+  ): Promise<void> {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    const staticDir = path.join(context.projectRoot, "storybook-static");
+    let available = false;
+    try {
+      available = (await fs.stat(staticDir)).isDirectory();
+    } catch {
+      available = false;
+    }
+    if (!available) return;
+    const baseHref = context.config.output?.baseHref ?? "./";
+    const prefix = /^(\.\/|\/|[a-z]+:)/i.test(baseHref)
+      ? `${baseHref.replace(/\/?$/, "/")}storybook`
+      : "storybook";
+    for (const preview of snapshot.tables.componentPreviews) {
+      if (preview.kind !== "storybook" || preview.iframeUrl) continue;
+      const id = preview.entry;
+      if (!id) continue;
+      preview.iframeUrl = `${prefix}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`;
+    }
+    await fs.cp(staticDir, path.join(outputDirectory, "storybook"), {
+      recursive: true,
+      force: true,
+    });
+  }
+
   private async readSnapshot(
     context: DocsBuildContext
   ): Promise<DocsSnapshotV1> {
@@ -981,6 +1132,10 @@ import { Logging } from "@decaf-ts/logging";
 import { DocsRootComponent } from "./app/docs-root.component";
 import { appConfig } from "./app/app.config";
 
+const root = document.querySelector("docs-root");
+const skeleton = root?.querySelector(".docs-boot-skeleton");
+if (skeleton) skeleton.remove();
+
 bootstrapApplication(DocsRootComponent, appConfig).catch((error) => {
   Logging.for("decaf docs app").fatal(error);
 });
@@ -1020,9 +1175,7 @@ import { DOCS_ANGULAR_PLUGINS } from "./plugin-registry";
 import { routes } from "./app.routes";
 import { DOCS_PREVIEWS } from "./preview-registry";
 
-function fileSnapshot(): any {
-  if (typeof location === "undefined" || location.protocol !== "file:")
-    return undefined;
+function embeddedSnapshot(): any {
   return (globalThis as any).__DOCAF_DOCS_SNAPSHOT__;
 }
 
@@ -1056,7 +1209,7 @@ export const appConfig: ApplicationConfig = {
     {
       provide: DocsAngularRuntime,
       useFactory: () =>
-        new DocsAngularRuntime(DOCS_PREVIEWS as any, fileSnapshot()),
+        new DocsAngularRuntime(DOCS_PREVIEWS as any, embeddedSnapshot()),
     },
   ],
 };
@@ -1098,6 +1251,7 @@ export const routes: Routes = [
     );
 
     const storybookOrigins = this.storybookOrigins(context.config);
+    const repositoryUrl = await this.projectRepository(context);
     const indexHtml = `<!doctype html>
 <html lang="en">
   <head>
@@ -1119,13 +1273,17 @@ export const routes: Routes = [
         navLinks: customization.navLinks,
         ...(customization.slogan ? { slogan: customization.slogan } : {}),
         ...(storybookOrigins.length ? { storybookOrigins } : {}),
+        version: snapshot.project.version,
+        buildId: snapshot.build.id,
+        sourceRevision: snapshot.build.sourceRevision,
+        ...(repositoryUrl ? { repositoryUrl } : {}),
       }).replace(/</g, "\\u003c")};
     </script>
     <script>
       (function () {
         try {
           var stored = globalThis.localStorage.getItem("docs-theme");
-          if (stored === "light" || stored === "dark") {
+          if (stored && /^[a-z0-9-]+$/i.test(stored)) {
             document.documentElement.setAttribute("data-theme", stored);
           }
         } catch (error) {
@@ -1134,14 +1292,94 @@ export const routes: Routes = [
       })();
     </script>
     ${customization.trackingCode ?? ""}
+    <style>
+      .docs-boot-skeleton { position: fixed; inset: 0; z-index: 300; display: grid; grid-template-rows: auto 1fr; background: var(--docs-bg, #fff); color: var(--docs-text, #1b232d); font-family: system-ui, sans-serif; }
+      .docs-boot-skeleton[hidden] { display: none; }
+      .docs-boot-bar { display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; padding: .35rem 1.5rem; border-bottom: 1px solid #e3e6eb; }
+      .docs-boot-logo { width: 1.9rem; height: 1.9rem; border-radius: 6px; background: #1f5fbf; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .8rem; }
+      .docs-boot-line { height: .7rem; border-radius: 999px; background: #eef1f5; }
+      .docs-boot-body { display: grid; grid-template-columns: 15rem minmax(0,1fr) 13rem; gap: 2rem; padding: 1.5rem; max-width: 96rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
+      .docs-boot-side, .docs-boot-main, .docs-boot-aside { display: grid; align-content: start; gap: .65rem; }
+      .docs-boot-main { max-width: 72ch; }
+      .docs-boot-main .docs-boot-line:nth-child(1) { height: 2.2rem; width: 70%; }
+      .docs-boot-main .docs-boot-line:nth-child(2) { width: 45%; }
+      .docs-boot-main .docs-boot-line:nth-child(n+3) { height: 1rem; }
+      .docs-boot-aside { opacity: .6; }
+      @media (max-width: 900px) { .docs-boot-body { grid-template-columns: minmax(0,1fr); } .docs-boot-side, .docs-boot-aside { display: none; } }
+      @media (prefers-reduced-motion: no-preference) { .docs-boot-line { animation: docs-boot-pulse 1.4s ease-in-out infinite; } @keyframes docs-boot-pulse { 0%,100% { opacity: 1 } 50% { opacity: .55 } } }
+    </style>
   </head>
   <body>
-    <docs-root></docs-root>
+    <docs-root>
+      <div class="docs-boot-skeleton" role="status" aria-live="polite" aria-label="Loading documentation">
+        <div class="docs-boot-bar">
+          <span class="docs-boot-logo" aria-hidden="true">D</span>
+          <span class="docs-boot-line" style="width: 9rem"></span>
+          <span style="flex: 1"></span>
+          <span class="docs-boot-line" style="width: 5rem"></span>
+        </div>
+        <div class="docs-boot-body">
+          <div class="docs-boot-side">
+            <span class="docs-boot-line" style="width: 70%"></span>
+            <span class="docs-boot-line" style="width: 90%"></span>
+            <span class="docs-boot-line" style="width: 80%"></span>
+            <span class="docs-boot-line" style="width: 85%"></span>
+            <span class="docs-boot-line" style="width: 60%"></span>
+          </div>
+          <div class="docs-boot-main">
+            <span class="docs-boot-line"></span>
+            <span class="docs-boot-line"></span>
+            <span class="docs-boot-line"></span>
+            <span class="docs-boot-line" style="width: 93%"></span>
+            <span class="docs-boot-line" style="width: 88%"></span>
+            <span class="docs-boot-line" style="width: 70%"></span>
+          </div>
+          <div class="docs-boot-aside">
+            <span class="docs-boot-line" style="width: 80%"></span>
+            <span class="docs-boot-line" style="width: 60%"></span>
+            <span class="docs-boot-line" style="width: 70%"></span>
+          </div>
+        </div>
+      </div>
+    </docs-root>
   </body>
 </html>
 `;
     await this.write(path.join(srcDir, "index.html"), indexHtml);
     await this.write(path.join(srcDir, "styles.css"), this.stylesheet());
+  }
+
+  /**
+   * @description Resolves the documented project's repository URL from its
+   * `package.json`, normalizing git+ and git@github.com spellings and stripping
+   * a trailing `.git`.
+   * @param {DocsBuildContext} context - the active build context.
+   * @returns {Promise<string | undefined>} the normalized URL, or `undefined`.
+   */
+  private async projectRepository(
+    context: DocsBuildContext
+  ): Promise<string | undefined> {
+    try {
+      const raw = await fs.readFile(
+        path.join(context.projectRoot, "package.json"),
+        "utf8"
+      );
+      const pkg = JSON.parse(raw) as {
+        repository?: string | { url?: string };
+        homepage?: string;
+      };
+      const value =
+        typeof pkg.repository === "string"
+          ? pkg.repository
+          : pkg.repository?.url ?? pkg.homepage;
+      if (!value) return undefined;
+      return value
+        .replace(/^git\+/, "")
+        .replace(/^git@github\.com:/, "https://github.com/")
+        .replace(/\.git$/, "");
+    } catch {
+      return undefined;
+    }
   }
 
   private async writePreviewModules(
@@ -1628,7 +1866,7 @@ export const routes: Routes = [
     }
     await fs.mkdir(outputDirectory, { recursive: true });
     for (const entry of await fs.readdir(outputDirectory)) {
-      if (entry === APP_DIRECTORY) continue;
+      if (entry === APP_DIRECTORY || entry === "storybook") continue;
       await fs.rm(path.join(outputDirectory, entry), {
         recursive: true,
         force: true,
@@ -2085,6 +2323,58 @@ docs-page-host,
   color-scheme: light;
 }
 
+/* Tier 1: primitives. Stable, theme-agnostic values. */
+:root {
+  --docaf-color-blue-600: #1f5fbf;
+  --docaf-color-blue-400: #7aa2f7;
+  --docaf-color-slate-950: #0e1217;
+  --docaf-color-slate-50: #f6f7f9;
+  --docaf-color-amber-100: #fff3d6;
+  --docaf-color-amber-700: #8a5a00;
+  --docaf-color-black: #000000;
+  --docaf-color-white: #ffffff;
+  --docaf-space-1: 0.25rem;
+  --docaf-space-2: 0.5rem;
+  --docaf-space-4: 1rem;
+  --docaf-space-6: 2rem;
+  --docaf-radius-1: 4px;
+  --docaf-radius-2: 6px;
+  --docaf-radius-3: 10px;
+}
+/* Tier 2 + 3: semantic/component tokens supplied by each shipped theme. */
+:root[data-theme="solar"] {
+  color-scheme: light;
+  --docs-bg: #fffaf1;
+  --docs-bg-elevated: rgba(255, 250, 241, 0.9);
+  --docs-surface: #fdf1dc;
+  --docs-surface-strong: #f8e6c6;
+  --docs-border: #e7d4b4;
+  --docs-border-strong: #cfae79;
+  --docs-text: #3a2c1a;
+  --docs-text-strong: #221506;
+  --docs-muted: #7b6647;
+  --docs-accent: #a25400;
+  --docs-accent-contrast: #ffffff;
+  --docs-accent-soft: #ffe6bf;
+  --docs-danger: #a3241b;
+}
+:root[data-theme="contrast"] {
+  color-scheme: dark;
+  --docs-bg: #000000;
+  --docs-bg-elevated: #000000;
+  --docs-surface: #0a0a0a;
+  --docs-surface-strong: #161616;
+  --docs-border: #ffffff;
+  --docs-border-strong: #ffffff;
+  --docs-text: #ffffff;
+  --docs-text-strong: #ffffff;
+  --docs-muted: #e6e6e6;
+  --docs-accent: #ffe14d;
+  --docs-accent-contrast: #000000;
+  --docs-accent-soft: #2a2400;
+  --docs-danger: #ff6b6b;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
@@ -2299,6 +2589,105 @@ pre.docs-mermaid[data-mermaid-state="error"] {
   .docs-body-no-toc {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+}
+
+.docs-symbol-title,
+.docs-home-title,
+.docs-heading {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.docs-table-wrap {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+  background:
+    linear-gradient(to right, var(--docs-bg) 30%, rgba(0, 0, 0, 0)) left center / 2.5rem 100% no-repeat,
+    linear-gradient(to left, var(--docs-bg) 30%, rgba(0, 0, 0, 0)) right center / 2.5rem 100% no-repeat;
+  background-attachment: local, local;
+  scrollbar-width: thin;
+}
+.docs-table-wrap::after {
+  content: "Swipe to see more →";
+  display: block;
+  padding: 0.35rem 0.6rem 0;
+  color: var(--docs-muted);
+  font-size: var(--docs-text-xs);
+}
+@media (min-width: 901px) {
+  .docs-table-wrap::after {
+    content: none;
+  }
+}
+
+.docs-mermaid {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.docs-mermaid-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--docs-muted);
+  font-size: var(--docs-text-xs);
+}
+.docs-mermaid-label {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.docs-mermaid-fullscreen {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--docs-border-strong);
+  border-radius: var(--docs-radius);
+  background: var(--docs-bg);
+  color: var(--docs-text);
+  font: inherit;
+  font-size: var(--docs-text-xs);
+  cursor: pointer;
+}
+.docs-mermaid-text {
+  margin-top: 0.5rem;
+  text-align: start;
+  color: var(--docs-muted);
+  font-size: var(--docs-text-sm);
+}
+.docs-mermaid-text summary {
+  cursor: pointer;
+}
+.docs-mermaid-text pre {
+  overflow-x: auto;
+  padding: 0.6rem;
+  background: var(--docs-surface);
+  border-radius: var(--docs-radius);
+}
+.docs-mermaid:fullscreen {
+  background: var(--docs-bg);
+  padding: 1.5rem;
+  overflow: auto;
+}
+.docs-mermaid:fullscreen svg {
+  max-width: none;
+  min-width: min(100%, 60rem);
+}
+
+@media (max-width: 640px) {
+  .docs-page h1,
+  .docs-home-title {
+    font-size: clamp(1.75rem, 7vw, 2rem);
+  }
+  .docs-mermaid svg {
+    min-width: 680px;
+    max-width: none;
+    height: auto;
+  }
+  .docs-mermaid {
+    padding: 0.75rem;
   }
 }
 

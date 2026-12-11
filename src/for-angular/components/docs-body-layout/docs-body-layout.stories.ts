@@ -32,6 +32,12 @@ export const Default = {
       },
       {
         "tag": "docs.toc",
+        "children": [
+          {
+            "name": "title",
+            "value": "Storybook sections"
+          }
+        ],
         "value": [
           {
             "label": "Overview",

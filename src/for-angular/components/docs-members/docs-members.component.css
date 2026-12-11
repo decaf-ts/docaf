@@ -73,3 +73,58 @@
   color: var(--docs-muted, #5c6775);
   font-size: var(--docs-text-sm, 0.8125rem);
 }
+
+.docs-member-more {
+  margin-top: 0.6rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--docs-border-strong, #cbd2db);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-bg, #ffffff);
+  color: var(--docs-accent, #1f5fbf);
+  font: inherit;
+  font-size: var(--docs-text-sm, 0.8125rem);
+  font-weight: 600;
+  cursor: pointer;
+}
+.docs-member-more:hover,
+.docs-member-more:focus-visible {
+  border-color: var(--docs-accent, #1f5fbf);
+}
+@media (max-width: 640px) {
+  .docs-member-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .docs-member-table,
+  .docs-member-table tbody,
+  .docs-member-table tr,
+  .docs-member-table td {
+    display: block;
+    width: 100%;
+  }
+  .docs-member-table tr {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--docs-border, #e3e6eb);
+  }
+  .docs-member-table td {
+    border: 0;
+    padding: 0.15rem 0;
+    white-space: normal;
+  }
+  .docs-member-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--docs-muted, #5c6775);
+    font-size: var(--docs-text-xs, 0.75rem);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .docs-member-name {
+    white-space: normal;
+  }
+}

@@ -122,35 +122,47 @@ describe("DocsStorybookComponent iframe hardening", () => {
     expect(sanitizer.calls).toEqual([url]);
   });
 
-  it("falls back to accepting any https origin when no allowlist is configured", () => {
+  it("rejects any cross-origin URL when no allowlist is configured", () => {
     const url = "https://cdn.example.test/iframe.html?id=card--fancy";
 
     const component = componentFor(url);
 
-    expect(component.iframeUrl).toBe(url);
+    expect(component.iframeUrl).toBeUndefined();
+    expect(component.safeIframeUrl).toBeUndefined();
+    expect(sanitizer.calls).toEqual([]);
   });
 
-  it("drops allow-same-origin for a same-origin Storybook", () => {
+  it("accepts a same-origin URL when no allowlist is configured", () => {
+    const url = `${DOCS_ORIGIN}/storybook/iframe.html?id=card--fancy`;
+
+    const component = componentFor(url);
+
+    expect(component.iframeUrl).toBe(url);
+    expect(component.safeIframeUrl).toBeDefined();
+    expect(sanitizer.calls).toEqual([url]);
+  });
+
+  it("keeps allow-same-origin for a same-origin Storybook", () => {
     setConfig({ storybookOrigins: [DOCS_ORIGIN] });
     const component = componentFor(
       `${DOCS_ORIGIN}/storybook/iframe.html?id=card--fancy`
     );
 
     expect(component.sameOrigin).toBe(true);
-    expect(component.iframeSandbox).toBe("allow-scripts");
+    expect(component.iframeSandbox).toBe("allow-scripts allow-same-origin");
   });
 
-  it("keeps allow-same-origin for a cross-origin Storybook", () => {
+  it("drops allow-same-origin for a cross-origin Storybook", () => {
     setConfig({ storybookOrigins: [STORYBOOK_ORIGIN] });
     const component = componentFor(
       `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`
     );
 
     expect(component.sameOrigin).toBe(false);
-    expect(component.iframeSandbox).toBe("allow-scripts allow-same-origin");
+    expect(component.iframeSandbox).toBe("allow-scripts");
   });
 
-  it("keeps the safe cross-origin sandbox when location is unavailable (SSR)", () => {
+  it("uses the safe cross-origin sandbox when location is unavailable (SSR)", () => {
     delete (globalThis as { location?: unknown }).location;
     setConfig({ storybookOrigins: [STORYBOOK_ORIGIN] });
     const component = componentFor(
@@ -161,7 +173,7 @@ describe("DocsStorybookComponent iframe hardening", () => {
       `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`
     );
     expect(component.sameOrigin).toBe(false);
-    expect(component.iframeSandbox).toBe("allow-scripts allow-same-origin");
+    expect(component.iframeSandbox).toBe("allow-scripts");
   });
 
   it("keeps the unconfigured path when no iframe URL is resolved", () => {

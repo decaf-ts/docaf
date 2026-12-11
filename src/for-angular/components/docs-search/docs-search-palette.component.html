@@ -1,0 +1,73 @@
+@if (open) {
+  <div class="docs-palette-backdrop" (mousedown)="onBackdrop($event)">
+    <div class="docs-palette" role="dialog" aria-modal="true" aria-label="Search documentation">
+      <div class="docs-palette-field">
+        <span class="docs-search-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" focusable="false" width="18" height="18">
+            <circle cx="8.5" cy="8.5" r="5.25" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M12.6 12.6 17 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </span>
+        <input
+          #paletteInput
+          class="docs-palette-input"
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls="docs-palette-listbox"
+          [attr.aria-activedescendant]="activeId"
+          placeholder="Search classes, components, tutorials…"
+          autocomplete="off"
+          [value]="term"
+          (input)="update($any($event.target).value)"
+          (keydown)="onKeydown($event)"
+        />
+        <button type="button" class="docs-palette-close" (click)="closePalette()" aria-label="Close search Esc">Esc</button>
+      </div>
+      <div class="docs-palette-results">
+        @if (!term.trim().length) {
+          <p class="docs-palette-hint" aria-live="polite">Type to search {{ entries.length }} symbols. Use ↑ ↓ to navigate and Enter to open.</p>
+        } @else if (!flatResults.length) {
+          <div class="docs-palette-empty" aria-live="polite">
+            <p>No matches for “{{ term }}”.</p>
+            <p>Try a symbol name, a tag, or a shorter phrase.</p>
+          </div>
+        }
+        <div id="docs-palette-listbox" role="listbox" aria-label="Search results" aria-live="polite">
+          @if (term.trim().length) {
+            @for (group of groups; track group.kind) {
+              <div class="docs-palette-group" role="group" [attr.aria-label]="group.label">
+                <p class="docs-palette-group-title" aria-hidden="true">{{ group.label }} <span>{{ group.items.length }}</span></p>
+                @for (entry of group.items; track entry.uid) {
+                  <a
+                    class="docs-palette-option"
+                    [id]="optionId(entry)"
+                    role="option"
+                    [attr.aria-selected]="flatResults[activeIndex]?.uid === entry.uid"
+                    [class.docs-palette-option-active]="flatResults[activeIndex]?.uid === entry.uid"
+                    [routerLink]="linkRoute(entry.route)"
+                    [fragment]="entry.anchor"
+                    (click)="closePalette()"
+                    (mouseenter)="activeIndex = flatResults.indexOf(entry)"
+                  >
+                    <span class="docs-palette-name" [innerHTML]="highlight(entry.name)"></span>
+                    <span class="docs-palette-kind">{{ entry.kind }}</span>
+                    @if (entry.summary) {
+                      <span class="docs-palette-summary">{{ entry.summary }}</span>
+                    }
+                  </a>
+                }
+              </div>
+            }
+          }
+        </div>
+      </div>
+      <div class="docs-palette-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>Enter</kbd> open</span>
+        <span><kbd>Esc</kbd> close</span>
+      </div>
+    </div>
+  </div>
+}

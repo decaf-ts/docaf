@@ -137,6 +137,10 @@ export interface DocsReturnEntry {
  * sections also carry the full source entry for the docs-source renderer, with
  * the fallback file name kept in code. Built by DocsPageService from the
  * page's section records and rendered by DocsPageSectionsView.
+ * @property {number} [count] Total number of entries behind an explore section,
+ * used by the home page cards without materializing the full member list.
+ * @property {number} [previewLimit] Maximum members rendered before the
+ * "show all" control expands the section.
  * @interface DocsSectionEntry
  * @category UI
  * @memberOf module:docaf
@@ -153,6 +157,8 @@ export interface DocsSectionEntry {
   returns?: DocsReturnEntry[];
   code?: string;
   source?: DocsSourceViewEntry;
+  count?: number;
+  previewLimit?: number;
 }
 
 /**
@@ -206,6 +212,8 @@ export interface DocsPreviewControlEntry extends DocsComponentPropertyEntry {
  * @summary Identifies the preview (uid, title, framework, entry, kind) and
  * provides the initial prop values, the per-input controls, and the list of
  * event names the rendered component emits. Produced by DocsPageService.
+ * @property {string} [sourceFile] Source file backing the live preview, used
+ * for the "view source" link.
  * @interface DocsPreviewEntry
  * @category UI
  * @memberOf module:docaf
@@ -222,6 +230,7 @@ export interface DocsPreviewEntry {
   storybookFile?: string;
   storybookExport?: string;
   iframeUrl?: string;
+  sourceFile?: string;
 }
 
 /**

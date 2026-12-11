@@ -8,7 +8,16 @@
           </ng-container>
         } @else {
           @if (section.title) {
-            <h2 class="docs-section-title">{{ section.title }}</h2>
+            <h2 class="docs-section-title" [attr.id]="'section-title-' + section.key">
+              {{ section.title }}
+              <a
+                class="docs-heading-anchor"
+                [routerLink]="[]"
+                [fragment]="'section-' + section.key"
+                [attr.aria-label]="'Link to ' + section.title"
+                title="Link to this section"
+              >#</a>
+            </h2>
           }
           @if (section.kind === "signature") {
             <ng-container *docsSlot="docSlot('docs.signature')">
@@ -20,7 +29,11 @@
             }
             @if (section.members?.length) {
               <ng-container *docsSlot="docSlot('docs.members')">
-                <docs-members [items]="section.members"></docs-members>
+                <docs-members
+                  [items]="section.members"
+                  [previewLimit]="section.previewLimit"
+                  [totalCount]="section.count"
+                ></docs-members>
               </ng-container>
             }
             @if (section.examples?.length) {

@@ -1,10 +1,38 @@
 <footer class="docs-site-footer">
   <div class="docs-site-footer-inner">
-    @for (block of blocks; track $index) {
-      <ng-container *docsSlot="leafSlot(block)">
-        <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
-      </ng-container>
-    }
+    <div class="docs-site-footer-main">
+      @for (block of blocks; track $index) {
+        <ng-container *docsSlot="leafSlot(block)">
+          <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+        </ng-container>
+      }
+      @if (links.length) {
+        <nav class="docs-site-footer-links" aria-label="Project links">
+          @for (link of links; track link.url) {
+            <a [attr.href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>
+          }
+        </nav>
+      }
+    </div>
+    <div class="docs-site-footer-meta">
+      @if (version) {
+        <span>Version <strong>{{ version }}</strong></span>
+      }
+      @if (buildId) {
+        <span>Build <code>{{ buildId }}</code></span>
+      }
+      @if (sourceRevision) {
+        <span>Source <code>{{ sourceRevision }}</code></span>
+      }
+    </div>
+    <div class="docs-site-footer-feedback">
+      <span>{{ feedbackQuestion }}</span>
+      @if (!feedback) {
+        <button type="button" class="docs-feedback-button" (click)="giveFeedback('yes')" aria-label="Yes, this page was helpful">Yes</button>
+        <button type="button" class="docs-feedback-button" (click)="giveFeedback('no')" aria-label="No, this page was not helpful">No</button>
+      }
+      <span class="docs-feedback-status" aria-live="polite">{{ feedback ? "Feedback saved for this page." : "" }}</span>
+    </div>
     @if (slogan) {
       <p class="docs-site-slogan" data-docs-slogan>{{ slogan }}</p>
     }

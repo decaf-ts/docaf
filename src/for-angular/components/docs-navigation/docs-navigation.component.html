@@ -1,3 +1,18 @@
 <nav class="docs-navigation" aria-label="Documentation">
-  <docs-nav-tree [items]="navigationItems" />
+  <label class="docs-nav-filter">
+    <span class="docs-nav-filter-icon" aria-hidden="true">⌕</span>
+    <input
+      type="search"
+      class="docs-nav-filter-input"
+      placeholder="Filter navigation"
+      aria-label="Filter navigation"
+      [value]="filterTerm"
+      (input)="updateFilter($any($event.target).value)"
+    />
+  </label>
+  @if (filteredItems.length) {
+    <docs-nav-tree [items]="filteredItems" />
+  } @else {
+    <p class="docs-nav-empty">No navigation entries match “{{ filterTerm }}”.</p>
+  }
 </nav>

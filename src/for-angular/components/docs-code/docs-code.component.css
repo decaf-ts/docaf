@@ -36,6 +36,14 @@
 .docs-code-copy:focus-visible {
   border-color: var(--docs-code-control-border-hover, #6f8fb5);
 }
+.docs-code-copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .docs-code-body {
   display: flex;
   overflow-x: auto;

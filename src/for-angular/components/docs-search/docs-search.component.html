@@ -16,6 +16,7 @@
       (input)="update($any($event.target).value)"
       (keydown)="onKeydown($event)"
     />
+    <button type="button" class="docs-search-shortcut" (click)="openPalette()" aria-label="Open search ⌘K">⌘K</button>
   </label>
   @if (term.trim().length) {
     <div class="docs-search-status" aria-live="polite">
@@ -30,7 +31,7 @@
       @for (entry of results; track entry.uid) {
         <li class="docs-search-result">
           @if (entry.route) {
-            <a [routerLink]="entry.route" [fragment]="entry.anchor">{{ entry.name }}</a>
+            <a [routerLink]="linkRoute(entry.route)" [fragment]="entry.anchor">{{ entry.name }}</a>
           } @else {
             <span>{{ entry.name }}</span>
           }

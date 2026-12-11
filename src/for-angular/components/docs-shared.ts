@@ -192,6 +192,27 @@ export function fieldValue(field: DocsFieldDefinition | undefined): unknown {
 }
 
 /**
+ * @description Normalizes a stored documentation route for Angular router bindings.
+ * @summary Snapshot routes are percent-encoded at build time; Angular's
+ * RouterLink encodes `%` again, which would double-encode tutorial routes such
+ * as `/tutorials/For%20Developers`. Decoding once here keeps the final URL
+ * single-encoded. Invalid escape sequences are returned unchanged.
+ * @param {string} route - stored documentation route.
+ * @returns {string | undefined} the route safe to pass to RouterLink.
+ * @function routerRoute
+ * @category Components
+ * @memberOf module:docaf
+ */
+export function routerRoute(route?: string): string | undefined {
+  if (!route) return route;
+  try {
+    return decodeURI(route);
+  } catch {
+    return route;
+  }
+}
+
+/**
  * @description Renders an arbitrary value as human-readable text.
  * @summary Strings pass through; numbers and booleans are stringified; arrays
  * join their displayed items with ", "; objects are pretty-printed as JSON,
@@ -791,8 +812,15 @@ export function renderMarkdown(source: string): string {
         rows.push(parseCells(lines[index]));
         index += 1;
       }
+      const tableCaption =
+        headers
+          .map((header) => header.replace(/[`*_~]/g, "").trim())
+          .filter(Boolean)
+          .join(" / ") || "Data";
       output.push(
-        `<div class="docs-table-wrap" tabindex="0" role="region" aria-label="Table"><table class="docs-table"><thead><tr>${headers
+        `<div class="docs-table-wrap" tabindex="0" role="region" aria-label="${escapeHtml(
+          `Table: ${tableCaption}`
+        )}"><table class="docs-table"><thead><tr>${headers
           .map((header) => `<th>${renderInline(header)}</th>`)
           .join("")}</tr></thead><tbody>${rows
           .map(
@@ -867,6 +895,8 @@ export function groupMembers(
   }
   const labels: Record<string, string> = {
     signature: "Signature",
+    class: "Classes",
+    interface: "Interfaces",
     function: "Functions",
     method: "Methods",
     constructor: "Constructors",
@@ -878,7 +908,13 @@ export function groupMembers(
     input: "Inputs",
     output: "Outputs",
     typedef: "Types",
-    enum: "Members",
+    enum: "Enums",
+    module: "Modules",
+    namespace: "Namespaces",
+    external: "Externals",
+    mixin: "Mixins",
+    component: "Components",
+    tutorial: "Tutorials",
     member: "Members",
   };
   return [...groups.entries()]

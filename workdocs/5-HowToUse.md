@@ -113,7 +113,10 @@ The BetterDocs customization keys map to CLI flags: `--project-name` (`name`), `
 `--title`, `--nav-link "Label=URL"` (`navLinks`), `--tracking-code`, `--static-files`, and
 `--css`. `--css` copies local stylesheets (or accepts `https` URLs) and links them after the
 built-in stylesheet, so a theme file can override the `--docs-*` design tokens and any
-component selector. The generated footer has no generator credit, so `hideGenerator` needs no
+component selector. The generated site also ships four themes (`light`, `dark`, `solar`,
+`contrast`) selectable in the header and documented on its built-in `/theming` page;
+plugin themes and panels are covered in the
+[plugin authoring guide](./PLUGIN-AUTHORING.md). The generated footer has no generator credit, so `hideGenerator` needs no
 flag, and search is always generated. The footer also shows one slogan chosen at build time:
 docaf reads `workdocs/assets/slogans.json` from the documented repository, falls back to the
 installed `@decaf-ts/*` package slogans, and finally to the decaf CLI fallback.

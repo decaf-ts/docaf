@@ -135,3 +135,34 @@
     transition: none;
   }
 }
+
+.docs-storybook-missing {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--docs-border-strong, #cbd2db);
+  border-radius: var(--docs-radius, 6px);
+  background: var(--docs-surface, #f6f7f9);
+  color: var(--docs-muted, #5c6775);
+}
+.docs-storybook-missing p {
+  margin: 0;
+}
+.docs-storybook-missing-title {
+  color: var(--docs-text-strong, #0c1219);
+  font-weight: 700;
+}
+.docs-storybook-missing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  font-size: var(--docs-text-sm, 0.8125rem);
+}
+.docs-storybook-missing-actions a {
+  color: var(--docs-accent, #1f5fbf);
+  font-weight: 600;
+}
+.docs-storybook-loading {
+  padding: 1rem;
+  color: var(--docs-muted, #5c6775);
+}

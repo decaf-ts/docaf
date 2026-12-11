@@ -1,11 +1,12 @@
 import { CommonModule } from "@angular/common";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import {
   ChangeDetectorRef,
   Component,
   OnDestroy,
   OnInit,
 } from "@angular/core";
-import { NavigationEnd, Router } from "@angular/router";
+import { NavigationEnd, Router, RouterLink } from "@angular/router";
 import { ModelRendererComponent } from "@decaf-ts/for-angular";
 import { filter, Subscription } from "rxjs";
 import type { DocsSiteLayout } from "../../../ui/layouts/DocsSiteLayout";
@@ -22,8 +23,9 @@ import { DocsAngularRuntime } from "../../runtime/DocsAngularRuntime";
  * static docs application. On init it subscribes to router `NavigationEnd` events and loads the
  * matching {@link DocsSiteLayout} from the {@link DocsAngularRuntime} page service (initializing
  * the runtime on first use); repeated routes are skipped. Renders the layout through the Decaf
- * model renderer, or a loading/error placeholder while the snapshot is unavailable, and cleans
- * up its subscription on destroy.
+ * model renderer, a dedicated not-found view when the route resolves to no page, or a
+ * loading/error placeholder while the snapshot is unavailable, and cleans up its subscription
+ * on destroy.
  * @mermaid
  * sequenceDiagram
  *   autonumber
@@ -53,7 +55,7 @@ import { DocsAngularRuntime } from "../../runtime/DocsAngularRuntime";
 @Component({
   selector: "docs-page-host",
   standalone: true,
-  imports: [CommonModule, ModelRendererComponent, DocsSlot],
+  imports: [CommonModule, ModelRendererComponent, DocsSlot, RouterLink],
   templateUrl: "./docs-page-host.component.html",
   styleUrl: "./docs-page-host.component.css",
 })
@@ -62,6 +64,10 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
   layout?: DocsSiteLayout;
   /** @description Error message from the last failed layout resolution, if any. */
   error?: string;
+  /** @description Whether the current route is unknown. */
+  notFound = false;
+  /** @description The raw route that produced the 404 view. */
+  notFoundRoute = "";
 
   private subscription?: Subscription;
   private currentRoute?: string;
@@ -105,6 +111,12 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
     };
   }
 
+  /** @description Opens the shared command palette search dialog from the 404 view. */
+  openSearch(): void {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent("docs-search-open"));
+  }
+
   private publishContext(layout: DocsSiteLayout): void {
     this.pageContext.set({
       route: layout.route,
@@ -117,6 +129,7 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
     if (route === this.currentRoute) return;
     this.currentRoute = route;
     this.error = undefined;
+    this.notFound = false;
     try {
       const service = await this.runtime.initialize();
       this.layout = await service.resolveLayout(route);
@@ -124,7 +137,12 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
     } catch (error) {
       this.layout = undefined;
       this.pageContext.clear();
-      this.error = (error as Error).message ?? String(error);
+      if (error instanceof NotFoundError) {
+        this.notFound = true;
+        this.notFoundRoute = route;
+      } else {
+        this.error = (error as Error).message ?? String(error);
+      }
     }
     this.changeDetector.detectChanges();
   }

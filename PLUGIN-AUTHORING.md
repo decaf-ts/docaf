@@ -201,6 +201,34 @@ AOT-compiles its `@Component` decorators. TypeScript-source entries are added to
 `tsconfig` automatically; ship compiled output if your entry imports sibling modules that are
 not part of the Angular compilation.
 
+## Slot map
+
+Every rendered region is a named slot. The design slot names below are the composition
+contract; each maps to a shipped `docs-plugin-v1` key, which is the string you pass to
+`@panel({ slot })`. The shipped `docs.*` key is authoritative; the design label is
+documentation-only, so no code alias is needed. The frozen vocabulary
+(`DOCS_SLOT_VOCABULARY`, exported from `@decaf-ts/docaf/for-angular`) also adds page-kind slots (`docs.page.class`,
+`docs.page.component`, `docs.page.tutorial`, `docs.page.source`, `docs.page.home`,
+`docs.page.generic`) and leaf slots (`docs.text`, `docs.link`, `docs.brand`, `docs.markdown`, ...).
+
+| Design slot | Shipped panel slot key | Purpose | Built-in |
+| --- | --- | --- | --- |
+| `site.header` | `docs.header` | Brand, nav links, search, theme picker, locale | `DocsHeaderComponent` |
+| `site.sidebar` | `docs.sidebar`, `docs.navigation` | Navigation tree, search-in-nav | `DocsSidebarComponent` / `DocsNavigationItemsComponent` |
+| `page.header` | `docs.breadcrumbs`, `docs.symbol` | Breadcrumb, kicker, title, badges | `DocsBreadcrumbsComponent` / `DocsSymbolComponent` |
+| `page.hero` | `docs.page.home` | Landing hero, install, intent cards | `DocsHomePageComponent` |
+| `page.sections` | `docs.sections` | Ordered section renderers | `DocsSectionsComponent` |
+| `tag.component` | `docs.component`, `docs.preview` | Component preview and designed fallback | `DocsComponentMetadataComponent` / `DocsPreviewComponent` |
+| `tag.story` | `docs.storybook` | Storybook embed and unavailable state | `DocsStorybookComponent` |
+| `tag.mermaid` | `docs.markdown` | Diagram inside prose | `DocsTutorialComponent` / `DocsMermaidDirective` |
+| `tag.example` | `docs.examples`, `docs.code` | Code examples | `DocsExamplesComponent` / `DocsCodeComponent` |
+| `page.toc` | `docs.toc` | On-this-page navigation | `DocsTocComponent` |
+| `site.footer` | `docs.footer` | Links, version, edit page, feedback | `DocsFooterComponent` |
+
+A panel adds beside the built-in default by using the same slot with a higher `order`, or
+replaces it with `replaces: "<slot key>"` (the built-in panel id equals the slot key),
+optionally scoped with `scope: { routes, kinds, tags }`.
+
 ### Generators
 
 A `generator` contribution pairs a build-time `phase` (`before-parse`, `new-doclet`,
@@ -230,6 +258,107 @@ The pipeline no longer hard-codes the `@component` and `@story` steps; these pac
 them as ordinary `decaf.plugin` `generator` contributions, so they resolve, load, and catalog
 exactly like any other plugin. Because they are default-on, an upgrade keeps the extraction
 behaviour; disable either with a negated allowlist entry (see [Disable](#disable)).
+
+## Theming
+
+The generated site ships a three-tier token contract and four complete themes. Every themed
+value is declared once and resolved through the tiers:
+
+| Tier | Examples | Owned by |
+| --- | --- | --- |
+| Primitive | `--docaf-color-blue-600`, `--docaf-space-4`, `--docaf-radius-2` | Core |
+| Semantic | `--docs-bg`, `--docs-surface`, `--docs-border`, `--docs-text`, `--docs-accent`, `--docs-code-bg`, `--docs-focus-ring` | Theme |
+| Component | `--docs-header-height`, `--docs-preview-stage-bg`, `--docs-code-bg`, `--docs-focus-ring` | Component + theme |
+
+Themes are selected from the header picker (or by setting `data-theme` on `<html>`) and the
+choice is persisted in `localStorage("docs-theme")`, re-applied before first paint. `dark` is
+also the default when the reader's OS prefers a dark colour scheme.
+
+| `data-theme` | Colour scheme | Notes |
+| --- | --- | --- |
+| `light` | light | Default light palette |
+| `dark` | dark | Night palette; also follows `prefers-color-scheme` |
+| `solar` | light | Warm, high-readability palette |
+| `contrast` | dark | High-contrast black and yellow palette |
+
+Every generated site includes a token reference at `#/theming` (in this repository, open
+`./docs/index.html#/theming` after a build) that lists the tiers, the semantic tokens, and the
+shipped themes.
+
+A plugin theme contributes a stylesheet through `@theme`; the build links it after the
+built-in stylesheet, so it can redefine the semantic tier and any component selector. Scope a
+palette to `:root[data-theme="<name>"]` to keep it opt-in, or target `:root` for an always-on
+brand override. Primitive tokens stay owned by the core; component tokens are overridden only
+when the component is intentionally restyled.
+
+## Runnable example: theme + panel plugin
+
+Scaffold, install, and allowlist a plugin that adds a header panel and a brand theme, then
+build the site:
+
+```bash
+docaf plugin create acme-theme --title "Acme Theme" \
+  --capabilities theme panels --allowlist
+npm install ./plugins/acme-theme
+docaf build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
+  --renderer angular --output ./docs
+```
+
+Replace the scaffolded `plugins/acme-theme/index.ts` with this focused entry (`--allowlist`
+already added the package to `docaf.plugins`):
+
+```ts
+import { Component } from "@angular/core";
+import { definePlugin } from "@decaf-ts/integrations/plugins/sdk";
+import { panel, theme } from "@decaf-ts/ui-decorators/plugin";
+
+@panel({
+  id: "acme-theme.panel",
+  slot: "docs.header", // design slot: site.header
+  title: "Acme support",
+  order: 100,
+})
+@Component({
+  selector: "docaf-acme-theme-panel",
+  standalone: true,
+  template: `<a class="acme-theme-panel" href="https://example.com/support">Support</a>`,
+})
+export class AcmeThemePanelComponent {}
+
+@theme({
+  id: "acme-theme.theme",
+  name: "acme-theme",
+  stylesheets: ["./assets/acme-theme.css"],
+})
+export class AcmeTheme {}
+
+export const plugin = definePlugin({
+  id: "acme-theme",
+  contributions: [AcmeThemePanelComponent, AcmeTheme],
+});
+```
+
+`plugins/acme-theme/assets/acme-theme.css` is copied under `assets/plugins/acme-theme/` and
+linked after the built-in stylesheet. Map the semantic tier onto primitives instead of
+inventing new values:
+
+```css
+.acme-theme-panel {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+}
+
+:root {
+  --docs-accent: var(--docaf-color-blue-600);
+  --docs-accent-soft: var(--docaf-color-slate-50);
+}
+```
+
+After the build the panel renders in the site header and the tokens apply site-wide. For an
+opt-in palette instead of an always-on override, scope the token block to
+`:root[data-theme="acme-theme"]` and set `data-theme` to `acme-theme`; the built-in picker
+ships `light`, `dark`, `solar`, and `contrast`.
 
 ## Disable
 

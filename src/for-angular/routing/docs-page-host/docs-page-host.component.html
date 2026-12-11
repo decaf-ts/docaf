@@ -2,11 +2,30 @@
   <ng-container *docsSlot="siteSlotContext">
     <ngx-decaf-model-renderer [model]="layout" />
   </ng-container>
-} @else if (error) {
-  <div class="docs-page-error" role="alert">
-    <h1>Documentation unavailable</h1>
-    <p>{{ error }}</p>
-  </div>
 } @else {
-  <div class="docs-page-loading" role="status">Loading documentation…</div>
+  <main id="docs-main-content" class="docs-site-main">
+    @if (notFound) {
+      <div class="docs-not-found">
+        <div class="docs-not-found-inner">
+          <p class="docs-not-found-kicker">404 — Page not found</p>
+          <h1>We could not find that page</h1>
+          <p class="docs-not-found-route"><code>{{ notFoundRoute }}</code></p>
+          <p>Check the address, or search the documentation for a symbol, component or tutorial.</p>
+          <div class="docs-not-found-actions">
+            <button type="button" class="docs-not-found-search" (click)="openSearch()">Search documentation</button>
+            <a routerLink="/">Home</a>
+            <a routerLink="/docs/classes/DocsPageService">API reference</a>
+            <a routerLink="/docs/components/DocsBodyLayoutComponent">Components</a>
+          </div>
+        </div>
+      </div>
+    } @else if (error) {
+      <div class="docs-page-error" role="alert">
+        <h1>Documentation unavailable</h1>
+        <p>{{ error }}</p>
+      </div>
+    } @else {
+      <div class="docs-page-loading" role="status">Loading documentation…</div>
+    }
+  </main>
 }

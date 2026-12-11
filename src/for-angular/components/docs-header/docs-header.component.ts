@@ -21,9 +21,9 @@ interface DocsBrandConfig {
  * @summary Native target of the "docs.header" layout element: renders the brand
  * block, the optional version text, any extra child blocks (e.g. search or
  * navigation) projected below, plus the build-provided nav links and an
- * accessible light/dark theme toggle. The toggle persists the choice in
- * localStorage and reflects it on the document root so a reload keeps the
- * selected theme.
+ * accessible theme picker for the shipped light, dark, solar, and high-contrast
+ * themes. The picker persists the choice in localStorage and reflects it on the
+ * document root so a reload keeps the selected theme.
  * @component DocsHeaderComponent
  * @story ./docs-header.stories.ts
  * @story-export Default
@@ -43,7 +43,15 @@ interface DocsBrandConfig {
   styleUrl: "./docs-header.component.css",
 })
 export class DocsHeaderComponent extends DocsBlockBase implements OnInit {
-  theme: "light" | "dark" = "light";
+  /** @description The active `data-theme` value for the documentation site. */
+  theme = "light";
+  /** @description The themes offered by the theme picker, with display labels. */
+  readonly themes: { value: string; label: string }[] = [
+    { value: "light", label: "Light" },
+    { value: "dark", label: "Dark" },
+    { value: "solar", label: "Solar" },
+    { value: "contrast", label: "High contrast" },
+  ];
 
   get brandBlock() {
     return this.child(DocsElements.BRAND);
@@ -82,20 +90,28 @@ export class DocsHeaderComponent extends DocsBlockBase implements OnInit {
     return /^(https?:|mailto:|tel:)/i.test(url);
   }
 
+  /** @description Toggles between the light and dark themes. */
   toggleTheme(): void {
     this.setTheme(this.theme === "dark" ? "light" : "dark");
   }
 
-  focusSearch(): void {
-    if (typeof document === "undefined") return;
-    const input = document.querySelector<HTMLInputElement>(".docs-search-input");
-    if (!input) return;
-    input.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    input.focus();
+  /**
+   * @description Applies one of the offered themes.
+   * @param {string} value - the `data-theme` value to activate.
+   */
+  selectTheme(value: string): void {
+    this.setTheme(value);
   }
 
+  /** @description Opens the shared command palette search dialog. */
+  focusSearch(): void {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent("docs-search-open"));
+  }
+
+  /** @description Accessible label for the theme picker control. */
   themeLabel(): string {
-    return this.theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+    return "Documentation theme";
   }
 
   private get config(): DocsBrandConfig | undefined {
@@ -104,10 +120,10 @@ export class DocsHeaderComponent extends DocsBlockBase implements OnInit {
     return value && typeof value === "object" ? value : undefined;
   }
 
-  private currentTheme(): "light" | "dark" {
+  private currentTheme(): string {
     if (typeof document !== "undefined") {
       const declared = document.documentElement.getAttribute("data-theme");
-      if (declared === "light" || declared === "dark") return declared;
+      if (declared && declared.trim().length) return declared;
     }
     if (typeof window !== "undefined" && window.matchMedia) {
       return window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -117,7 +133,7 @@ export class DocsHeaderComponent extends DocsBlockBase implements OnInit {
     return "light";
   }
 
-  private setTheme(theme: "light" | "dark"): void {
+  private setTheme(theme: string): void {
     this.theme = theme;
     if (typeof document !== "undefined")
       document.documentElement.setAttribute("data-theme", theme);

@@ -33,9 +33,11 @@
     border-color var(--docs-motion, 120ms ease);
 }
 .docs-toc-item a:hover,
-.docs-toc-item a:focus-visible {
+.docs-toc-item a:focus-visible,
+.docs-toc-item a.docs-toc-active {
   color: var(--docs-accent, #2f6feb);
   border-inline-start-color: var(--docs-accent, #2f6feb);
+  font-weight: 600;
 }
 .docs-toc-nested a {
   padding-inline-start: 1.4rem;

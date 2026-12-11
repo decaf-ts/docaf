@@ -1,13 +1,42 @@
-<ul class="docs-nav" role="tree">
+<ul class="docs-nav" [attr.role]="root ? 'tree' : 'group'" [attr.aria-label]="root ? 'Documentation' : null">
   @for (item of treeItems; track item.uid) {
-    <li class="docs-nav-item" role="treeitem">
-      @if (item.route) {
-        <a [routerLink]="item.route" [fragment]="item.anchor">{{ item.label }}</a>
+    <li
+      class="docs-nav-item"
+      role="treeitem"
+      [attr.aria-expanded]="item.children?.length ? isExpanded(item) : null"
+    >
+      @if (item.children?.length) {
+        <div class="docs-nav-row">
+          @if (item.route) {
+            <a [routerLink]="routeOf(item)" [fragment]="item.anchor">{{ item.label }}</a>
+          } @else {
+            <button
+              type="button"
+              class="docs-nav-toggle"
+              [attr.aria-expanded]="isExpanded(item)"
+              (click)="toggle(item)"
+            >
+              <span class="docs-nav-chevron" aria-hidden="true">{{ isExpanded(item) ? "▾" : "▸" }}</span>
+              {{ item.label }}
+            </button>
+          }
+          @if (item.route) {
+            <button
+              type="button"
+              class="docs-nav-disclosure"
+              [attr.aria-expanded]="isExpanded(item)"
+              [attr.aria-label]="'Toggle ' + item.label + ' children'"
+              (click)="toggle(item)"
+            >{{ isExpanded(item) ? "▾" : "▸" }}</button>
+          }
+        </div>
+        @if (isExpanded(item)) {
+          <docs-nav-tree [items]="item.children" [root]="false"></docs-nav-tree>
+        }
+      } @else if (item.route) {
+        <a [routerLink]="routeOf(item)" [fragment]="item.anchor">{{ item.label }}</a>
       } @else {
         <span class="docs-nav-group">{{ item.label }}</span>
-      }
-      @if (item.children?.length) {
-        <docs-nav-tree [items]="item.children"></docs-nav-tree>
       }
     </li>
   }

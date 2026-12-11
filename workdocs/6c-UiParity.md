@@ -82,7 +82,7 @@ the same job.
 | Tutorials | Dedicated tutorial sidebar and template | `--tutorials` files/directories become tutorial pages, a navigation group, and search entries; Markdown rendering and parent/child support | P | `docs-tutorial`, `docs-tutorial-page`, `TutorialBuilder`, `resolveTutorialDefinitions` |
 | Related symbols | Ancestor/see links scattered in content | Dedicated Related block | B | `docs-related` |
 | Footer | JSDoc/BetterDocs generator credit and optional date | Minimal footer with project/version plus a randomly selected repository or decaf slogan; no generator credit | B | `docs-footer`, `build/slogans` |
-| Theme | Light only | Light/dark tokens, persisted preference, `prefers-color-scheme` and reduced-motion support | B | `docs-header`, `styles.css` |
+| Theme | Light only | Four themes (`light`, `dark`, `solar`, high-contrast), persisted preference, `prefers-color-scheme` and reduced-motion support | B | `docs-header`, `styles.css` |
 | Accessibility | Basic Bulma markup, burger button, no skip link | Skip link, landmarks, labelled regions, keyboard-operable drawer/search, `aria-current`, focus-visible rings, axe gate | B | `docs-site-layout` and all components |
 | Responsive layout | Fixed sidebar plus hamburger at narrow widths | Drawer with scrim at narrow widths; article and tables stay inside the viewport | B | `docs-body-layout`, `docs-members` |
 | Home page | README/Mainpage content | Generated explore layout: hero, grouped API tables and navigation | D | `docs-home-page` |

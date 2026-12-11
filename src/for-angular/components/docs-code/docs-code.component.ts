@@ -26,7 +26,10 @@ import { DocsBlockBase } from "../docs-block-base";
 })
 export class DocsCodeComponent extends DocsBlockBase {
 
+  /** @description Whether the last copy attempt succeeded (shown briefly). */
   copied = false;
+  /** @description Whether the last copy attempt failed (shown briefly). */
+  copyError = false;
 
   /** @description Render a line-number gutter (used by source views). */
   @Input() lineNumbers = false;
@@ -44,13 +47,27 @@ export class DocsCodeComponent extends DocsBlockBase {
     return (this.languageValue ?? "ts").toLowerCase();
   }
 
+  /**
+   * @description Copies the code block to the clipboard, flagging success or
+   * failure when the clipboard is unavailable or the write is rejected.
+   * @returns {Promise<void>} resolves when the attempt completes.
+   */
   async copy(): Promise<void> {
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(this.codeValue);
-    this.copied = true;
-    setTimeout(() => {
-      this.copied = false;
-    }, 1500);
+    this.copyError = false;
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard)
+        throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(this.codeValue);
+      this.copied = true;
+      setTimeout(() => {
+        this.copied = false;
+      }, 1500);
+    } catch {
+      this.copyError = true;
+      setTimeout(() => {
+        this.copyError = false;
+      }, 2500);
+    }
   }
 
 }

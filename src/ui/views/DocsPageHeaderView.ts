@@ -7,8 +7,8 @@ import { DocsElements } from "../rendering/DocsSemanticTags";
 /**
  * @description Header view model for a documentation page's content area.
  * @summary Binds to the "docs.symbol" element and renders the page title as a
- * level-1 heading plus optional kind, category, and summary text. Built by
- * DocsPageService from the page record and its root doclet.
+ * level-1 heading plus optional kind, category, summary, and source file text.
+ * Built by DocsPageService from the page record and its root doclet.
  * @class DocsPageHeaderView
  * @category UI
  */
@@ -32,6 +32,11 @@ export class DocsPageHeaderView extends Model {
   @uielement(DocsElements.TEXT)
   @prop()
   summary?: string;
+
+  /** @description Source file of the page's root symbol, when known. */
+  @uielement(DocsElements.TEXT)
+  @prop()
+  sourceFile?: string;
 
   constructor(arg?: ModelArg<DocsPageHeaderView>) {
     super(arg);

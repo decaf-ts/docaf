@@ -111,6 +111,7 @@
     "test:docker": "bash bin/docker-smoke.sh",
     "parity:baseline": "node scripts/parity/generate-baseline.mjs",
     "test:e2e": "npm run build && node --experimental-strip-types tests/e2e/docs-angular-static-app.e2e.ts && node --experimental-strip-types tests/e2e/docs-plugin-bundling.e2e.ts && node --experimental-strip-types tests/e2e/docs-plugin-scaffold.e2e.ts",
+    "test:e2e:generated": "node --experimental-strip-types tests/e2e/docs-generated-site.e2e.ts",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",

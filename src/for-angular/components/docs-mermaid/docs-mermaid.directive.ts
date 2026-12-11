@@ -49,15 +49,103 @@ async function loadMermaid(): Promise<MermaidApi> {
 }
 
 /**
+ * @description Derives a human-readable label for a Mermaid diagram from its
+ * first non-comment declaration line.
+ * @param {string} source - the raw Mermaid source.
+ * @returns {string} the diagram kind label, or a generic fallback.
+ * @category Components
+ */
+function diagramLabel(source: string): string {
+  const line = source
+    .split("\n")
+    .map((entry) => entry.trim())
+    .find((entry) => entry.length > 0 && !entry.startsWith("%%"));
+  if (!line) return "Mermaid diagram";
+  const head = line.toLowerCase();
+  if (/^sequencediagram\b/.test(head)) return "Sequence diagram";
+  if (/^(flowchart|graph)\b/.test(head)) return "Flowchart";
+  if (/^classdiagram\b/.test(head)) return "Class diagram";
+  if (/^statediagram/.test(head)) return "State diagram";
+  if (/^erdiagram\b/.test(head)) return "Entity relationship diagram";
+  if (/^gantt\b/.test(head)) return "Gantt chart";
+  if (/^pie\b/.test(head)) return "Pie chart";
+  if (/^journey\b/.test(head)) return "User journey diagram";
+  if (/^gitgraph\b/.test(head)) return "Git graph";
+  if (/^mindmap\b/.test(head)) return "Mind map";
+  if (/^timeline\b/.test(head)) return "Timeline";
+  if (/^quadrantchart\b/.test(head)) return "Quadrant chart";
+  if (/^xychart/.test(head)) return "XY chart";
+  if (/^requirementdiagram\b/.test(head)) return "Requirement diagram";
+  if (/^c4/.test(head)) return "C4 architecture diagram";
+  return "Diagram";
+}
+
+/**
+ * @description Adds accessibility and UI affordances to a rendered Mermaid
+ * block: labels the SVG as an image, injects a toolbar with a full-screen
+ * button, and appends a collapsible "Diagram text" fallback.
+ * @param {HTMLElement} target - the rendered Mermaid block.
+ * @param {string} source - the raw Mermaid source used for the label and text.
+ * @category Components
+ */
+function decorateDiagram(target: HTMLElement, source: string): void {
+  const label = diagramLabel(source);
+  const svg = target.querySelector("svg");
+  if (svg) {
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", label);
+    svg.removeAttribute("focusable");
+  }
+  let toolbar = target.querySelector<HTMLElement>(".docs-mermaid-toolbar");
+  if (!toolbar) {
+    toolbar = document.createElement("div");
+    toolbar.className = "docs-mermaid-toolbar";
+    const labelEl = document.createElement("span");
+    labelEl.className = "docs-mermaid-label";
+    labelEl.textContent = label;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "docs-mermaid-fullscreen";
+    button.textContent = "Full screen";
+    button.addEventListener("click", () => {
+      const figure = button.closest("figure");
+      if (!figure) return;
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void figure.requestFullscreen?.();
+    });
+    toolbar.append(labelEl, button);
+    target.prepend(toolbar);
+  }
+  let text = target.querySelector<HTMLDetailsElement>(".docs-mermaid-text");
+  if (!text) {
+    text = document.createElement("details");
+    text.className = "docs-mermaid-text";
+    const summary = document.createElement("summary");
+    summary.textContent = "Diagram text";
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    code.textContent = source;
+    pre.append(code);
+    text.append(summary, pre);
+    target.append(text);
+  } else {
+    const code = text.querySelector("code");
+    if (code) code.textContent = source;
+  }
+}
+
+/**
  * @description Hydrates fenced Mermaid blocks in rendered documentation prose.
  * @summary Scans the host subtree for `pre.docs-mermaid` blocks emitted by
  * {@link renderMarkdown}, lazily imports the `mermaid` runtime, and replaces
  * each block with the rendered SVG. The directive observes content mutations
  * so routed pages and streamed prose are hydrated without a page reload, and
  * observes the `data-theme` attribute so diagrams are re-rendered when the
- * documentation theme changes. Rendering runs outside Angular's zone, keeps
- * strict Mermaid security, and leaves the original code block with a readable
- * error state when a diagram is invalid.
+ * documentation theme changes. Each rendered diagram is annotated with an
+ * accessible kind label, a toolbar with a full-screen control, and a collapsible
+ * "Diagram text" fallback. Rendering runs outside Angular's zone, keeps strict
+ * Mermaid security, and leaves the original code block with a readable error
+ * state when a diagram is invalid.
  * @directive DocsMermaidDirective
  * @example
  * <main docsMermaid>...</main>
@@ -168,11 +256,7 @@ export class DocsMermaidDirective implements AfterViewChecked, OnDestroy {
         target.dataset["mermaidRendered"] = "true";
         target.removeAttribute("data-mermaid-state");
         target.classList.remove("docs-mermaid-error");
-        const svg = target.querySelector("svg");
-        if (svg) {
-          svg.setAttribute("role", "img");
-          svg.setAttribute("aria-label", "Mermaid diagram");
-        }
+        decorateDiagram(target, source);
         result.bindFunctions?.(target);
       } catch (error) {
         if (figure) {

@@ -1,11 +1,40 @@
 <article class="docs-page docs-home-page">
-  @if (symbolBlock) {
-    <div class="docs-home-hero">
-      <ng-container *docsSlot="docSlot('docs.symbol', symbolBlock)">
-        <ngx-decaf-component-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock"></ngx-decaf-component-renderer>
-      </ng-container>
+  <section class="docs-home-hero" aria-labelledby="docs-home-title">
+    <p class="docs-home-eyebrow">Documentation</p>
+    <h1 id="docs-home-title" class="docs-home-title">{{ siteTitle }}</h1>
+    <p class="docs-home-tagline">{{ tagline }}</p>
+    <div class="docs-home-actions">
+      <a class="docs-home-cta" [routerLink]="linkRoute(primaryRoute)">Get started</a>
+      <a class="docs-home-cta docs-home-cta-secondary" [routerLink]="[]" [fragment]="anchor(sections[0]?.key ?? 'class')">Browse the API</a>
     </div>
+    <div class="docs-home-install">
+      <span class="docs-home-install-label">Install</span>
+      <code class="docs-home-install-command">{{ installCommand }}</code>
+    </div>
+  </section>
+
+  @if (cards.length) {
+    <section class="docs-home-cards" aria-label="Explore the documentation">
+      @for (card of cards; track card.key) {
+        <a class="docs-home-card" [routerLink]="[]" [fragment]="anchor(card.key)">
+          <span class="docs-home-card-label">{{ card.label }}</span>
+          <span class="docs-home-card-count">{{ card.count }}</span>
+          <span class="docs-home-card-hint">{{ card.hint }}</span>
+          <span class="docs-home-card-action">View all {{ card.count }} <span aria-hidden="true">→</span></span>
+        </a>
+      }
+    </section>
   }
+
+  <section class="docs-home-quickstart" aria-labelledby="docs-home-quickstart-title">
+    <div class="docs-home-quickstart-copy">
+      <h2 id="docs-home-quickstart-title">Generate this site</h2>
+      <p>Point docaf at a TypeScript project and get a typed, searchable documentation site with live component stories and diagrams.</p>
+    </div>
+    <pre class="docs-home-quickstart-code"><code>npx docaf build --renderer angular \
+  --include "src/**/*.ts" --output ./docs</code></pre>
+  </section>
+
   @if (sectionsBlock) {
     <div class="docs-home-sections">
       <ng-container *docsSlot="docSlot('docs.sections', sectionsBlock)">

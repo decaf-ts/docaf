@@ -1,4 +1,5 @@
 import { CommonModule } from "@angular/common";
+import { RouterLink } from "@angular/router";
 import { ChangeDetectorRef } from "@angular/core";
 import { Component } from "@angular/core";
 import { ComponentRef } from "@angular/core";
@@ -34,7 +35,8 @@ import { fieldValue } from "../docs-shared";
   selector: "docs-preview",
   standalone: true,
   imports: [
-    CommonModule
+    CommonModule,
+    RouterLink
   ],
   templateUrl: "./docs-preview.component.html",
   styleUrl: "./docs-preview.component.css",
@@ -75,9 +77,78 @@ export class DocsPreviewComponent extends DocsBlockBase {
     return undefined;
   }
 
+  /**
+   * @description Whether to render the preview section at all.
+   * @summary True for any non-storybook preview entry, including the `"none"`
+   * placeholder the docs build emits when a page has no mountable component.
+   * Those placeholders still render the section so its designed "preview not
+   * available" fallback is visible; {@link canRenderLive} separately decides
+   * whether a live component is actually mounted inside it.
+   */
   get isRenderable(): boolean {
-    const kind = this.preview?.kind;
-    return Boolean(this.preview) && kind !== "storybook" && kind !== "none";
+    return Boolean(this.preview) && this.preview?.kind !== "storybook";
+  }
+
+  /**
+   * @description Whether the preview can mount a live component with meaningful
+   * content. Required inputs must all have a usable value, and at least one
+   * input must produce visible content; otherwise the designed fallback is
+   * shown instead of an empty stage or a required-input (NG0950) error.
+   * @returns {boolean} `true` when a live render has usable, visible content.
+   */
+  get canRenderLive(): boolean {
+    const preview = this.preview;
+    if (!preview || preview.kind === "storybook" || preview.kind === "none")
+      return false;
+    const hasMissingRequiredInput = (preview.controls ?? []).some(
+      (control) => control.required && !this.hasUsableValue(control.value)
+    );
+    if (hasMissingRequiredInput) return false;
+    return Object.values(preview.initialProps ?? {}).some((value) =>
+      this.hasVisibleContent(value)
+    );
+  }
+
+  /**
+   * @description Whether a preview input value is present and usable, excluding
+   * serialized sentinels such as the literal strings "undefined", "null", "[]"
+   * or "{}" that the docs build emits for absent defaults.
+   * @param {unknown} value - the candidate input value.
+   * @returns {boolean} `true` when the value carries a usable input.
+   */
+  private hasUsableValue(value: unknown): boolean {
+    if (value === undefined || value === null) return false;
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed.length) return false;
+      return !["undefined", "null", "[]", "{}", "nan"].includes(
+        trimmed.toLowerCase()
+      );
+    }
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === "object")
+      return Object.keys(value as Record<string, unknown>).length > 0;
+    return true;
+  }
+
+  /**
+   * @description Whether a preview input value produces visible content on its
+   * own. Boolean flags and empty values do not count, so a component whose only
+   * props are flags shows the designed fallback rather than an empty stage.
+   * @param {unknown} value - the candidate input value.
+   * @returns {boolean} `true` when the value renders visible content.
+   */
+  private hasVisibleContent(value: unknown): boolean {
+    if (typeof value === "boolean") return false;
+    return this.hasUsableValue(value);
+  }
+
+  /**
+   * @description Source file backing the preview, preferring the live source
+   * and falling back to the storybook story file.
+   */
+  get sourceFile(): string | undefined {
+    return this.preview?.sourceFile ?? this.preview?.storybookFile;
   }
 
   private isPreviewEntry(value: unknown): value is DocsPreviewEntry {
@@ -120,6 +191,19 @@ export class DocsPreviewComponent extends DocsBlockBase {
     this.teardown();
   }
 
+  /**
+   * @description Loads and mounts the preview component described by the
+   * current {@link preview}.
+   * @summary Tears down any previous render, resolves the preview loader by
+   * entry then uid, instantiates the component in {@link previewHost}, and
+   * applies initial props and control values. Only usable values are applied
+   * (skipping serialized sentinels via {@link hasUsableValue}) so absent
+   * defaults do not override component defaults; emitted outputs are subscribed
+   * to the event log. Storybook, `"none"`, and missing-loader previews leave the
+   * stage in its designed fallback state, and failures surface through
+   * {@link error} instead of throwing.
+   * @returns {Promise<void>} Resolves when loading settles, successfully or not.
+   */
   private async load(): Promise<void> {
     this.teardown();
     this.error = undefined;
@@ -149,6 +233,7 @@ export class DocsPreviewComponent extends DocsBlockBase {
         ),
       };
       for (const [name, value] of Object.entries(inputs)) {
+        if (!this.hasUsableValue(value)) continue;
         try {
           ref.setInput(name, value);
         } catch {

@@ -1,6 +1,7 @@
 <div class="docs-body-layout" [class.docs-body-no-toc]="!tocBlock" [class.docs-sidebar-open]="sidebarOpen">
   @if (sidebarBlock) {
     <button
+      #sidebarToggle
       type="button"
       class="docs-drawer-toggle"
       aria-controls="docs-sidebar-panel"
@@ -12,7 +13,16 @@
       </svg>
       Browse docs
     </button>
-    <div id="docs-sidebar-panel" class="docs-body-sidebar" (click)="closeSidebar()">
+    <div
+      #sidebarPanel
+      id="docs-sidebar-panel"
+      class="docs-body-sidebar"
+      [attr.role]="sidebarOpen ? 'dialog' : null"
+      [attr.aria-modal]="sidebarOpen ? 'true' : null"
+      [attr.aria-label]="sidebarOpen ? 'Documentation navigation' : null"
+      (keydown)="onPanelKeydown($event)"
+      (click)="onPanelClick($event)"
+    >
       <ng-container *docsSlot="docSlot('docs.sidebar', sidebarBlock)">
         <ngx-decaf-component-renderer [tag]="sidebarBlock.tag" [globals]="sidebarBlock"></ngx-decaf-component-renderer>
       </ng-container>

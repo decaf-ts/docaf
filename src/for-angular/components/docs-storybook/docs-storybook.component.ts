@@ -3,6 +3,7 @@ import {
   OnDestroy,
   SimpleChanges,
 } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
 import { DocsPreviewEntry } from "../../../ui/views/DocsViews";
 import { DocsBlockBase } from "../docs-block-base";
@@ -36,7 +37,7 @@ interface DocsLocation {
 @Component({
   selector: "docs-storybook",
   standalone: true,
-  imports: [],
+  imports: [RouterLink],
   templateUrl: "./docs-storybook.component.html",
   styleUrl: "./docs-storybook.component.css",
 })
@@ -102,8 +103,8 @@ export class DocsStorybookComponent extends DocsBlockBase implements OnDestroy {
 
   get iframeSandbox(): string {
     return this.sameOrigin
-      ? "allow-scripts"
-      : "allow-scripts allow-same-origin";
+      ? "allow-scripts allow-same-origin"
+      : "allow-scripts";
   }
 
   get title(): string {
@@ -188,9 +189,12 @@ export class DocsStorybookComponent extends DocsBlockBase implements OnDestroy {
     } catch {
       return undefined;
     }
+    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    if (location && url.origin === location.origin) return url;
     if (url.protocol !== "https:") return undefined;
     const origins = this.allowedOrigins;
     if (origins && !origins.includes(url.origin)) return undefined;
+    if (!origins || !origins.length) return undefined;
     return url;
   }
 
