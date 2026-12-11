@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * navigation entry list (produced by DocsPageService) to the recursive
  * `docs-nav-tree`, rendering the complete sidebar menu.
  * @component DocsNavigationItemsComponent
+ * @story ./docs-navigation.stories.ts
+ * @story-export Default
  * @example
  * <docs-navigation [items]="navigationEntries"></docs-navigation>
  * @category Components

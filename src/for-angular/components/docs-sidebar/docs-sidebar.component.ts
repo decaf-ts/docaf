@@ -9,6 +9,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * navigation view (search plus navigation items) and any extra child blocks.
  * The actual entries come from the navigation records built by DocsPageService.
  * @component DocsSidebarComponent
+ * @story ./docs-sidebar.stories.ts
+ * @story-export Default
  * @example
  * <docs-sidebar [value]="navigationView"></docs-sidebar>
  * @category Components

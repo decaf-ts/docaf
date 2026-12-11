@@ -27,6 +27,8 @@ interface DocsLocation {
  * and a readable "not configured" state when no iframe URL was resolved. The
  * frame height is responsive and can be expanded/collapsed.
  * @component DocsStorybookComponent
+ * @story ./docs-storybook.stories.ts
+ * @story-export Configured
  * @example
  * <docs-storybook [value]="storybookPreviewEntry"></docs-storybook>
  * @category Components

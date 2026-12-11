@@ -11,6 +11,8 @@ import { DocsMermaidDirective } from "../docs-mermaid/docs-mermaid.directive";
  * header, body, and footer child blocks and renders them in the site grid,
  * projecting the body layout between them.
  * @component DocsSiteLayoutComponent
+ * @story ./docs-site-layout.stories.ts
+ * @story-export Default
  * @example
  * <docs-site-layout [value]="siteLayout"></docs-site-layout>
  * @category Components

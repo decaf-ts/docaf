@@ -9,6 +9,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * the shared lightweight highlighter, labels the language, and copies the raw
  * code to the clipboard on demand.
  * @component DocsCodeComponent
+ * @story ./docs-code.stories.ts
+ * @story-export Default
  * @example
  * <docs-code [code]="'const x = 1;'" [language]="'ts'"></docs-code>
  * @category Components

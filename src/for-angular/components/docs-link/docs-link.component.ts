@@ -9,6 +9,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * fields; internal targets render as router links, external ones as plain
  * anchors.
  * @component DocsLinkComponent
+ * @story ./docs-link.stories.ts
+ * @story-export InternalRoute
  * @example
  * <docs-link [value]="{ label: 'Home', route: '/' }"></docs-link>
  * @category Components

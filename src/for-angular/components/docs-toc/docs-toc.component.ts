@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * heading (defaulting to "On this page") and the ordered anchor entries derived
  * from the page's titled sections.
  * @component DocsTocComponent
+ * @story ./docs-toc.stories.ts
+ * @story-export Default
  * @example
  * <docs-toc [items]="[{ label: 'Methods', anchor: 'section-methods' }]"></docs-toc>
  * @category Components

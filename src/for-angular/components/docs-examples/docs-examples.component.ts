@@ -10,6 +10,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * list into example entries and renders each one's caption and highlighted
  * code via `docs-code`.
  * @component DocsExamplesComponent
+ * @story ./docs-examples.stories.ts
+ * @story-export Default
  * @example
  * <docs-examples [items]="examples"></docs-examples>
  * @category Components

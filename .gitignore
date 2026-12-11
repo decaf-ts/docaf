@@ -22,3 +22,5 @@
 /node_modules
 !.gitkeep
 /.decaf-docs
+/.angular
+/storybook-static

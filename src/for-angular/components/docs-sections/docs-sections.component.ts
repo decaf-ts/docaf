@@ -19,6 +19,8 @@ import type { DocsSectionEntry, DocsSourceViewEntry } from "../../../ui/views/Do
  * `docs-examples`, and source sections to `docs-source`, which renders its own
  * title so no outer section heading is emitted for them.
  * @component DocsSectionsComponent
+ * @story ./docs-sections.stories.ts
+ * @story-export Default
  * @example
  * <docs-sections [items]="pageSections"></docs-sections>
  * @category Components

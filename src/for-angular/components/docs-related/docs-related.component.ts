@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * entries pointing to symbols of the same kind as the current page as a short
  * list of links.
  * @component DocsRelatedComponent
+ * @story ./docs-related.stories.ts
+ * @story-export Default
  * @example
  * <docs-related [items]="relatedSymbols"></docs-related>
  * @category Components

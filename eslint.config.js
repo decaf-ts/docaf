@@ -12,6 +12,7 @@ export default [
       "dist",
       "docs",
       "tmp",
+      "storybook-static",
       ".decaf-docs",
       "coverage",
       "gulpfile.js",

@@ -9,6 +9,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * page symbol header and the tutorial content view of the page from the
  * layout's child blocks.
  * @component DocsTutorialPageComponent
+ * @story ./docs-tutorial-page.stories.ts
+ * @story-export Default
  * @example
  * <docs-tutorial-page [value]="tutorialPageLayout"></docs-tutorial-page>
  * @category Components

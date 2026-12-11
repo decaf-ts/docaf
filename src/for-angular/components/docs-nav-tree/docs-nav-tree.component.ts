@@ -9,6 +9,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * `children` and renders links for each entry, recursing into child levels.
  * Re-exported as `DocsNavChildrenComponent` for renderer-agnostic consumers.
  * @component DocsNavTreeComponent
+ * @story ./docs-nav-tree.stories.ts
+ * @story-export Default
  * @example
  * <docs-nav-tree [items]="navigationItems"></docs-nav-tree>
  * @category Components

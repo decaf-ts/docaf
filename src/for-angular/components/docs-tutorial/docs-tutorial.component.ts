@@ -9,6 +9,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * resolves the tutorial content (direct string value, "docs.tutorial.content"
  * child, or block text) and renders it through the shared markdown renderer.
  * @component DocsTutorialComponent
+ * @story ./docs-tutorial.stories.ts
+ * @story-export Default
  * @example
  * <docs-tutorial [value]="'# Getting started\n\nInstall docaf.'"></docs-tutorial>
  * @category Components

@@ -25,6 +25,8 @@ interface DocsBrandConfig {
  * localStorage and reflects it on the document root so a reload keeps the
  * selected theme.
  * @component DocsHeaderComponent
+ * @story ./docs-header.stories.ts
+ * @story-export Default
  * @example
  * <docs-header [value]="{ brand: 'docaf', version: '1.0.0' }"></docs-header>
  * @category Components

@@ -13,6 +13,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * toggle button, a dismissible scrim, and Escape-to-close; the TOC collapses to
  * an inline list below the content.
  * @component DocsBodyLayoutComponent
+ * @story ./docs-body-layout.stories.ts
+ * @story-export Default
  * @example
  * <docs-body-layout [value]="bodyLayout"></docs-body-layout>
  * @category Components

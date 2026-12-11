@@ -9,6 +9,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * page symbol header and the source view of the page from the layout's child
  * blocks.
  * @component DocsSourcePageComponent
+ * @story ./docs-source-page.stories.ts
+ * @story-export Default
  * @example
  * <docs-source-page [value]="sourcePageLayout"></docs-source-page>
  * @category Components

@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * rows (role, type, element type, nullability, description) and renders them
  * as a definition list.
  * @component DocsReturnsComponent
+ * @story ./docs-returns.stories.ts
+ * @story-export Default
  * @example
  * <docs-returns [items]="signature.returns"></docs-returns>
  * @category Components

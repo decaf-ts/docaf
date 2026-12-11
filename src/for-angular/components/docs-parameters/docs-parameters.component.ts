@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * parameter rows (name, type, flags, default value, description) and renders
  * them as a definition list.
  * @component DocsParametersComponent
+ * @story ./docs-parameters.stories.ts
+ * @story-export Default
  * @example
  * <docs-parameters [items]="signature.parameters"></docs-parameters>
  * @category Components

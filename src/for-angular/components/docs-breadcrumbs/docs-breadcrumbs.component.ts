@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * as a link when it declares a route and as plain text otherwise (e.g. the page
  * kind), preserving the order built by DocsPageService.
  * @component DocsBreadcrumbsComponent
+ * @story ./docs-breadcrumbs.stories.ts
+ * @story-export Default
  * @example
  * <docs-breadcrumbs [value]="[{ label: 'Home', route: '/' }, { label: 'Class' }]"></docs-breadcrumbs>
  * @category Components

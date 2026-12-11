@@ -24,7 +24,26 @@ import { DocsAngularRuntime } from "../../runtime/DocsAngularRuntime";
  * the runtime on first use); repeated routes are skipped. Renders the layout through the Decaf
  * model renderer, or a loading/error placeholder while the snapshot is unavailable, and cleans
  * up its subscription on destroy.
+ * @mermaid
+ * sequenceDiagram
+ *   autonumber
+ *   participant Router as Angular Router
+ *   participant Host as DocsPageHostComponent
+ *   participant Runtime as DocsAngularRuntime
+ *   participant Service as DocsPageService
+ *   Router->>Host: NavigationEnd(urlAfterRedirects)
+ *   activate Host
+ *   Host->>Host: skip when route is unchanged
+ *   Host->>Runtime: initialize()
+ *   Runtime-->>Host: DocsPageService
+ *   Host->>Service: resolveLayout(route)
+ *   Service-->>Host: DocsSiteLayout
+ *   Host->>Host: publishContext(layout)
+ *   Host-->>Router: render layout through the model renderer
+ *   deactivate Host
  * @component DocsPageHostComponent
+ * @story ./docs-page-host.stories.ts
+ * @story-export Default
  * @example
  * // app.routes.ts - catch-all route of the static docs application
  * { path: "**", component: DocsPageHostComponent }

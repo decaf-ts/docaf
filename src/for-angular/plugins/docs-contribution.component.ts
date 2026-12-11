@@ -38,6 +38,10 @@ const PANEL_WIDTHS: Record<string, string> = {
  * permits. Built-in default panels never use this component; they render the
  * slot's existing template unchanged.
  * @component DocsContributionComponent
+ * @story ./docs-contribution.stories.ts
+ * @story-export Default
+ * @example
+ * <docs-contribution [contribution]="panelContribution"></docs-contribution>
  * @category Plugins
  * @memberOf module:docaf
  */

@@ -10,6 +10,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * `children` input from {@link DocsBlockBase} and hands each field to
  * `ngx-decaf-component-renderer`, so any registered docs element can appear inside.
  * @component DocsChildrenComponent
+ * @story ./docs-children.stories.ts
+ * @story-export Default
  * @example
  * <docs-children [children]="block.children"></docs-children>
  * @category Components

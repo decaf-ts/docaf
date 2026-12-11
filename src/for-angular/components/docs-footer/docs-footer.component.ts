@@ -15,6 +15,8 @@ interface DocsFooterConfig {
  * chosen at build time from the documented repository's
  * `workdocs/assets/slogans.json`, falling back to the installed decaf packages.
  * @component DocsFooterComponent
+ * @story ./docs-footer.stories.ts
+ * @story-export Default
  * @example
  * <docs-footer [value]="'docaf - 1.0.0'"></docs-footer>
  * @category Components

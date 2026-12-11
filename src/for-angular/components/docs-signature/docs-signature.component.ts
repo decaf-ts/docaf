@@ -16,6 +16,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * text and description, and delegates to `docs-parameters`/`docs-returns` for
  * the parameter and return tables.
  * @component DocsSignatureComponent
+ * @story ./docs-signature.stories.ts
+ * @story-export Default
  * @example
  * <docs-signature [section]="signatureSection"></docs-signature>
  * @category Components

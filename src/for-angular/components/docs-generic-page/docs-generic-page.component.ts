@@ -19,6 +19,8 @@ import { DocsTutorialPageComponent } from "../docs-tutorial-page/docs-tutorial-p
  * remaining content blocks (see {@link DocsGenericPageComponent.contentBlocks})
  * through the component renderer as the generic fallback.
  * @component DocsGenericPageComponent
+ * @story ./docs-generic-page.stories.ts
+ * @story-export HomeLayout
  * @example
  * <docs-generic-page [value]="genericPageLayout"></docs-generic-page>
  * @category Components

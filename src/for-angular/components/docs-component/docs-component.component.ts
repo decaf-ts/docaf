@@ -11,6 +11,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * renders the component's selector/framework plus its input and output tables
  * through `docs-children`.
  * @component DocsComponentMetadataComponent
+ * @story ./docs-component.stories.ts
+ * @story-export Default
  * @example
  * <docs-component-metadata [value]="componentView"></docs-component-metadata>
  * @category Components

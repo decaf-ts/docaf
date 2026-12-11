@@ -14,6 +14,10 @@ import { DocsPluginRegistry } from "./registry";
  * unchanged; hosts that prefer an explicit wrapper (for example a generated
  * D4 plugin page) can use this component.
  * @component DocsSlotComponent
+ * @story ./docs-slot.stories.ts
+ * @story-export Default
+ * @example
+ * <docs-slot slot="docs.layout.site"></docs-slot>
  * @category Plugins
  * @memberOf module:docaf
  */

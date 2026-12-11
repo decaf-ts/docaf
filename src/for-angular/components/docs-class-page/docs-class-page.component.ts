@@ -9,6 +9,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * breadcrumbs, symbol header, section list, and related symbols of the page
  * from the layout's child blocks, rendering any extra blocks as well.
  * @component DocsClassPageComponent
+ * @story ./docs-class-page.stories.ts
+ * @story-export Default
  * @example
  * <docs-class-page [value]="classPageLayout"></docs-class-page>
  * @category Components

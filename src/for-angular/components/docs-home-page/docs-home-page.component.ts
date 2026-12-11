@@ -9,6 +9,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * symbol header and the auto-generated "explore" sections (Components,
  * Tutorials, API) of the home page from the layout's child blocks.
  * @component DocsHomePageComponent
+ * @story ./docs-home-page.stories.ts
+ * @story-export Default
  * @example
  * <docs-home-page [value]="homeLayout"></docs-home-page>
  * @category Components

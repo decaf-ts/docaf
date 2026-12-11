@@ -15,6 +15,8 @@ interface DocsBrandConfig {
  * title overrides the manifest name and a configured logo is rendered as an
  * image instead of the generated brand mark.
  * @component DocsBrandComponent
+ * @story ./docs-brand.stories.ts
+ * @story-export Default
  * @example
  * <docs-brand [value]="'docaf'"></docs-brand>
  * @category Components

@@ -13,6 +13,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * labels, and renders each group with its members; member links fall back to
  * in-page anchors.
  * @component DocsMembersComponent
+ * @story ./docs-members.stories.ts
+ * @story-export Default
  * @example
  * <docs-members [items]="classMembers"></docs-members>
  * @category Components

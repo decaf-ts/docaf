@@ -24,6 +24,8 @@ import { fieldValue } from "../docs-shared";
  * technology; storybook previews are rendered by the dedicated `docs-storybook`
  * component instead.
  * @component DocsPreviewComponent
+ * @story ./docs-preview.stories.ts
+ * @story-export Default
  * @example
  * <docs-preview [value]="previewEntry"></docs-preview>
  * @category Components

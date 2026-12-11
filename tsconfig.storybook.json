@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist/storybook-ts",
+    "noEmit": true
+  },
+  "files": [".storybook/preview.ts"],
+  "include": ["src", ".storybook/main.ts"]
+}

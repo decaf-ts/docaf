@@ -14,7 +14,21 @@ import { DocsBlockBase } from "../docs-block-base";
  * matching entry names and summaries case-insensitively, and renders at most
  * 20 matching entries as links. The input is keyboard reachable with `/`, Escape
  * clears the current term, and the result list announces changes politely.
+ * @mermaid
+ * flowchart TD
+ *   A[User types a term] --> B[update term]
+ *   C[Press /] --> D[Focus search input]
+ *   B --> E{Term empty?}
+ *   E -- yes --> F[results = empty]
+ *   E -- no --> G[Match name and summary case-insensitively]
+ *   G --> H[Take first 20 matches]
+ *   H --> I[Render result links]
+ *   F --> I
+ *   J[Press Escape] --> K[Clear term and refocus input]
+ *   K --> F
  * @component DocsSearchComponent
+ * @story ./docs-search.stories.ts
+ * @story-export Default
  * @example
  * <docs-search [items]="searchEntries"></docs-search>
  * @category Components

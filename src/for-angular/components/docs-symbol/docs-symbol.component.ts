@@ -10,6 +10,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * kind, category and summary child fields, renders the summary as markdown,
  * and projects every non-reserved child block below the header.
  * @component DocsSymbolComponent
+ * @story ./docs-symbol.stories.ts
+ * @story-export Default
  * @example
  * <docs-symbol [value]="{ title: 'DocletModel', kind: 'class' }"></docs-symbol>
  * @category Components

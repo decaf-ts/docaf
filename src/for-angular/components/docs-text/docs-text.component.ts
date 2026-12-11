@@ -8,6 +8,8 @@ import { DocsBlockBase } from "../docs-block-base";
  * inline content) and projects any extra child fields through `docs-children`.
  * It is the native target for the "docs.text" and "docs.heading" semantic tags.
  * @component DocsTextComponent
+ * @story ./docs-text.stories.ts
+ * @story-export Paragraph
  * @example
  * <docs-text [value]="symbol.description" [level]="2"></docs-text>
  * @category Components

@@ -12,6 +12,8 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
  * the file path with line/column as a code block, and links the repository URL
  * when present.
  * @component DocsSourceComponent
+ * @story ./docs-source.stories.ts
+ * @story-export Default
  * @example
  * <docs-source [value]="{ fileName: 'src/index.ts', line: 12 }"></docs-source>
  * @category Components
