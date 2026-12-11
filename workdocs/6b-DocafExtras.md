@@ -379,13 +379,20 @@ Extraction steps:
 
 Iframe security contract:
 
-- `sandbox="allow-scripts allow-same-origin"`;
+- `sandbox="allow-scripts"` with an opaque origin, even for a same-origin Storybook
+  URL, so framed content cannot reach `window.parent`, `parent.localStorage`, or
+  strip its own sandbox;
 - `referrerpolicy="no-referrer"`;
 - `loading="lazy"`;
 - no `allow-top-navigation` and no `allow-popups`;
 - fixed responsive height with an expand/collapse control;
 - loading, error, and "URL not configured" states;
 - an external-open link uses `rel="noopener noreferrer"`.
+
+Because the iframe is opaque-origin, storybook module and stylesheet loads are
+cross-origin. The host must send `Access-Control-Allow-Origin` for the storybook
+assets: GitHub Pages does this by default, and the bundled `docs-site` nginx config
+does the same for self-hosting.
 
 Configuration:
 

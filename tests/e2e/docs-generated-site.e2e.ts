@@ -81,6 +81,10 @@ function staticServer(directory: string) {
       response.writeHead(200, {
         "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
         "cache-control": "no-store",
+        // Storybook runs in an opaque-origin sandbox, so its module/resource
+        // loads are cross-origin. GitHub Pages sends this header for every
+        // asset; mirror it locally so the sandboxed previews load here too.
+        "access-control-allow-origin": "*",
       });
       response.end(body);
     } catch {
@@ -194,6 +198,70 @@ function collectErrors(failures: AggregateFailure[], name: string, buckets: {
       reason: `console errors: ${JSON.stringify(buckets.consoleErrors)}`,
     });
   }
+}
+
+/**
+ * Probe containment from inside a (possibly opaque-origin) iframe. Every
+ * attempt to touch the parent window is wrapped so a `SecurityError` becomes
+ * structured evidence instead of aborting the whole probe. Returns the frame's
+ * own origin plus whether each parent access was blocked or accessible.
+ */
+async function containmentProbe(frame: any): Promise<{
+  origin: string;
+  parentLocation: string;
+  parentLocalStorage: string;
+  parentMarkerWrite: string;
+  parentMarkerRead: string;
+  frameElement: string | null;
+  sandboxStrippable: boolean;
+}> {
+  return frame.evaluate(() => {
+    const outcome = (run: () => unknown): string => {
+      try {
+        return `accessible:${typeof run()}`;
+      } catch (error) {
+        const name =
+          error && typeof error === "object" && "name" in error
+            ? String((error as { name?: unknown }).name)
+            : "Error";
+        return `blocked:${name}`;
+      }
+    };
+    let frameElement: Element | null = null;
+    try {
+      frameElement = window.frameElement;
+    } catch {
+      frameElement = null;
+    }
+    let sandboxStrippable = false;
+    try {
+      if (frameElement) {
+        frameElement.removeAttribute("sandbox");
+        sandboxStrippable = !frameElement.hasAttribute("sandbox");
+      }
+    } catch {
+      sandboxStrippable = false;
+    }
+    return {
+      origin: String(window.origin),
+      parentLocation: outcome(() => window.parent.location.href),
+      parentLocalStorage: outcome(() => window.parent.localStorage),
+      parentMarkerWrite: outcome(() => {
+        (window.parent as unknown as Record<string, unknown>)[
+          "__docafContainmentMarker"
+        ] = "docaf";
+        return "written";
+      }),
+      parentMarkerRead: outcome(
+        () =>
+          (window.parent as unknown as Record<string, unknown>)[
+            "__docafContainmentMarker"
+          ]
+      ),
+      frameElement: frameElement ? frameElement.tagName.toLowerCase() : null,
+      sandboxStrippable,
+    };
+  });
 }
 
 async function main(): Promise<void> {
@@ -495,6 +563,188 @@ async function main(): Promise<void> {
       );
       assert.equal(state.noPreview, false, "storybook rendered its No Preview state");
       return state;
+    }, {
+      allowConsoleErrors: [/storybook\//, /CORS policy/, /ERR_FAILED/],
+    });
+
+    await test("@story same-origin preview is sandboxed to an opaque origin and cannot reach the docs parent", async (page) => {
+      await page.goto(routeUrl(baseUrl, COMPONENT_ROUTE), {
+        waitUntil: "networkidle",
+      });
+      await waitForPage(page);
+      const iframe = page.locator(".docs-storybook iframe").first();
+      if ((await iframe.count()) === 0) {
+        const missing = page.locator(".docs-storybook-missing").first();
+        await missing.waitFor({ state: "visible", timeout: 10000 });
+        // No live preview in this build. Report that explicitly instead of
+        // silently claiming containment for a frame that never loaded.
+        return { mode: "missing", contained: null };
+      }
+      await iframe.waitFor({ state: "attached", timeout: 10000 });
+
+      // 5. The declarative sandbox must not grant same-origin.
+      const sandbox = (await iframe.getAttribute("sandbox")) ?? "";
+      const tokens = sandbox.split(/\s+/).filter(Boolean);
+      assert.ok(
+        tokens.includes("allow-scripts"),
+        `story iframe sandbox does not allow scripts: ${JSON.stringify(sandbox)}`
+      );
+      assert.ok(
+        !tokens.includes("allow-same-origin"),
+        `story iframe sandbox grants allow-same-origin: ${JSON.stringify(sandbox)}`
+      );
+
+      // 3. The frame must render, so the containment checks below run against a
+      // live document rather than an inert, blocked frame.
+      const handle = await iframe.elementHandle();
+      const frame = await handle!.contentFrame();
+      assert.ok(frame, "story iframe has no content frame");
+      await frame!.waitForSelector("#storybook-root, #storybook-docs", {
+        timeout: 15000,
+      });
+      await page.waitForTimeout(500);
+
+      // 4. Runtime containment from inside the frame.
+      const probe = await containmentProbe(frame);
+      assert.equal(
+        probe.origin,
+        "null",
+        `story frame origin is not opaque: ${probe.origin}`
+      );
+      assert.match(
+        probe.parentLocation,
+        /^blocked:/,
+        `frame read window.parent.location.href: ${probe.parentLocation}`
+      );
+      assert.match(
+        probe.parentLocalStorage,
+        /^blocked:/,
+        `frame reached window.parent.localStorage: ${probe.parentLocalStorage}`
+      );
+      assert.match(
+        probe.parentMarkerWrite,
+        /^blocked:/,
+        `frame wrote a marker on window.parent: ${probe.parentMarkerWrite}`
+      );
+      assert.match(
+        probe.parentMarkerRead,
+        /^blocked:/,
+        `frame read a marker on window.parent: ${probe.parentMarkerRead}`
+      );
+      assert.ok(
+        probe.frameElement === null || probe.sandboxStrippable === false,
+        `frame can reach its frameElement and strip sandbox: ${JSON.stringify(
+          probe
+        )}`
+      );
+
+      // Calibration: run the same probe against two throwaway srcdoc frames in
+      // this same-origin page. The `allow-scripts` frame must be opaque and
+      // contained; the `allow-scripts allow-same-origin` frame must be flagged
+      // as escapable. This proves the probe would fail the real frame if its
+      // sandbox regressed to allow-same-origin, instead of passing vacuously.
+      await page.evaluate(() => {
+        const make = (id: string, sandbox: string): void => {
+          const calibration = document.createElement("iframe");
+          calibration.id = id;
+          calibration.setAttribute("sandbox", sandbox);
+          calibration.srcdoc =
+            "<!doctype html><html><body><p>containment calibration</p></body></html>";
+          document.body.appendChild(calibration);
+        };
+        make("__docaf_containment_opaque", "allow-scripts");
+        make(
+          "__docaf_containment_escapable",
+          "allow-scripts allow-same-origin"
+        );
+      });
+      try {
+        const opaqueHandle = await page
+          .locator("#__docaf_containment_opaque")
+          .elementHandle();
+        const escapableHandle = await page
+          .locator("#__docaf_containment_escapable")
+          .elementHandle();
+        const opaqueFrame = await opaqueHandle!.contentFrame();
+        const escapableFrame = await escapableHandle!.contentFrame();
+        assert.ok(
+          opaqueFrame && escapableFrame,
+          "containment calibration frames did not load"
+        );
+        await opaqueFrame!.waitForSelector("p", { timeout: 10000 });
+        await escapableFrame!.waitForSelector("p", { timeout: 10000 });
+        const opaqueProbe = await containmentProbe(opaqueFrame);
+        const escapableProbe = await containmentProbe(escapableFrame);
+        const docsOrigin = new URL(baseUrl!).origin;
+
+        assert.equal(
+          opaqueProbe.origin,
+          "null",
+          `calibration opaque frame origin is not opaque: ${opaqueProbe.origin}`
+        );
+        assert.equal(
+          escapableProbe.origin,
+          docsOrigin,
+          `calibration allow-same-origin frame is not same-origin: ${escapableProbe.origin}`
+        );
+        assert.match(
+          escapableProbe.parentLocation,
+          /^accessible:/,
+          `probe missed parent.location in an allow-same-origin frame: ${JSON.stringify(
+            escapableProbe
+          )}`
+        );
+        assert.match(
+          escapableProbe.parentLocalStorage,
+          /^accessible:/,
+          `probe missed parent.localStorage in an allow-same-origin frame: ${JSON.stringify(
+            escapableProbe
+          )}`
+        );
+        assert.match(
+          escapableProbe.parentMarkerWrite,
+          /^accessible:/,
+          `probe missed parent marker writes in an allow-same-origin frame: ${JSON.stringify(
+            escapableProbe
+          )}`
+        );
+        assert.equal(
+          escapableProbe.sandboxStrippable,
+          true,
+          `probe missed sandbox stripping in an allow-same-origin frame: ${JSON.stringify(
+            escapableProbe
+          )}`
+        );
+        assert.match(
+          opaqueProbe.parentLocation,
+          /^blocked:/,
+          `calibration opaque frame reached parent.location: ${JSON.stringify(
+            opaqueProbe
+          )}`
+        );
+        assert.match(
+          opaqueProbe.parentMarkerWrite,
+          /^blocked:/,
+          `calibration opaque frame wrote to parent: ${JSON.stringify(
+            opaqueProbe
+          )}`
+        );
+
+        return {
+          mode: "contained",
+          src: await iframe.getAttribute("src"),
+          sandbox,
+          probe,
+          calibration: { opaque: opaqueProbe, escapable: escapableProbe },
+        };
+      } finally {
+        await page.evaluate(() => {
+          document.getElementById("__docaf_containment_opaque")?.remove();
+          document
+            .getElementById("__docaf_containment_escapable")
+            ?.remove();
+        });
+      }
     }, {
       allowConsoleErrors: [/storybook\//, /CORS policy/, /ERR_FAILED/],
     });

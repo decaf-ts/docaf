@@ -113,6 +113,10 @@ function staticServer(directory: string) {
       response.writeHead(200, {
         "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
         "cache-control": "no-store",
+        // Storybook runs in an opaque-origin sandbox, so its module/resource
+        // loads are cross-origin. GitHub Pages sends this header for every
+        // asset; mirror it locally so the sandboxed previews load here too.
+        "access-control-allow-origin": "*",
       });
       response.end(body);
     } catch {
@@ -1577,14 +1581,15 @@ async function main(): Promise<void> {
       }));
       const storybookOrigin = new URL(STORYBOOK_IFRAME_URL).origin;
       const docsOrigin = new URL(storybookBuilt!.baseUrl).origin;
-      const expectedSandbox =
-        storybookOrigin === docsOrigin
-          ? "allow-scripts"
-          : "allow-scripts allow-same-origin";
+      // Always an opaque origin: same-origin Storybook builds must not be able
+      // to reach window.parent or parent.localStorage.
+      const expectedSandbox = "allow-scripts";
       assert.equal(
         attributes.sandbox,
         expectedSandbox,
-        `unexpected iframe sandbox: ${JSON.stringify(attributes)}`
+        `unexpected iframe sandbox (${storybookOrigin} vs ${docsOrigin}): ${JSON.stringify(
+          attributes
+        )}`
       );
       assert.equal(
         attributes.referrerpolicy,

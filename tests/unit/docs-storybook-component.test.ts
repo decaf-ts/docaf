@@ -142,17 +142,18 @@ describe("DocsStorybookComponent iframe hardening", () => {
     expect(sanitizer.calls).toEqual([url]);
   });
 
-  it("keeps allow-same-origin for a same-origin Storybook", () => {
+  it("keeps an opaque-origin sandbox for a same-origin Storybook", () => {
     setConfig({ storybookOrigins: [DOCS_ORIGIN] });
     const component = componentFor(
       `${DOCS_ORIGIN}/storybook/iframe.html?id=card--fancy`
     );
 
     expect(component.sameOrigin).toBe(true);
-    expect(component.iframeSandbox).toBe("allow-scripts allow-same-origin");
+    expect(component.iframeSandbox).toBe("allow-scripts");
+    expect(component.iframeSandbox).not.toContain("allow-same-origin");
   });
 
-  it("drops allow-same-origin for a cross-origin Storybook", () => {
+  it("uses the same opaque-origin sandbox for a cross-origin Storybook", () => {
     setConfig({ storybookOrigins: [STORYBOOK_ORIGIN] });
     const component = componentFor(
       `${STORYBOOK_ORIGIN}/iframe.html?id=card--fancy`

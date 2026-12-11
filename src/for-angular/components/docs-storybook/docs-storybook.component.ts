@@ -23,10 +23,16 @@ interface DocsLocation {
  * @summary Native target of the "docs.storybook" element. Resolves the
  * storybook preview entry (story id, optional file/export, and resolved iframe
  * URL) from the block value or child fields, then renders a responsive iframe
- * with `sandbox="allow-scripts allow-same-origin"`, `referrerpolicy="no-referrer"`
- * and `loading="lazy"`. Shows loading and error states, an external-open link,
- * and a readable "not configured" state when no iframe URL was resolved. The
- * frame height is responsive and can be expanded/collapsed.
+ * with `sandbox="allow-scripts"`, `referrerpolicy="no-referrer"` and
+ * `loading="lazy"`. The frame is deliberately given an opaque origin even when
+ * the Storybook URL shares the docs origin, so framed content cannot reach
+ * `window.parent`, `parent.localStorage`, or strip its own sandbox. That makes
+ * Storybook's module/resource loads cross-origin, so the hosting environment
+ * must send `Access-Control-Allow-Origin` for the storybook assets (GitHub
+ * Pages does this by default; other hosts must configure it). Shows loading and
+ * error states, an external-open link, and a readable "not configured" state
+ * when no iframe URL was resolved. The frame height is responsive and can be
+ * expanded/collapsed.
  * @component DocsStorybookComponent
  * @story ./docs-storybook.stories.ts
  * @story-export Configured
@@ -91,9 +97,9 @@ export class DocsStorybookComponent extends DocsBlockBase implements OnDestroy {
   }
 
   /**
-   * Whether the validated Storybook iframe shares the docs origin. Angular
-   * forbids binding `sandbox` (NG0910), so the template selects between two
-   * iframes with static sandbox attributes based on this flag.
+   * Whether the validated Storybook iframe shares the docs origin. Informational
+   * only: the iframe is always sandboxed with an opaque origin, so this no longer
+   * relaxes containment for same-origin builds.
    */
   get sameOrigin(): boolean {
     const url = this.validatedUrl;
@@ -101,10 +107,14 @@ export class DocsStorybookComponent extends DocsBlockBase implements OnDestroy {
     return Boolean(url && location && url.origin === location.origin);
   }
 
+  /**
+   * The sandbox attribute the iframe must use. Always `allow-scripts`: an opaque
+   * origin preserves containment for both same-origin and cross-origin content.
+   * Angular forbids binding `sandbox` (NG0910), so the template hardcodes this
+   * same value; the getter is the single contract the tests assert.
+   */
   get iframeSandbox(): string {
-    return this.sameOrigin
-      ? "allow-scripts allow-same-origin"
-      : "allow-scripts";
+    return "allow-scripts";
   }
 
   get title(): string {

@@ -629,8 +629,12 @@ decaf docs build --storybook-url https://stories.example.com \
 
 If neither an explicit `@story-iframe` URL nor `--storybook-url` is set, the preview
 renders a readable "Storybook URL is not configured" state. The iframe uses
-`sandbox="allow-scripts allow-same-origin"`, `referrerpolicy="no-referrer"`, and
-`loading="lazy"`; it does not allow top navigation or popups.
+`sandbox="allow-scripts"` (an opaque origin even for a same-origin Storybook), so framed
+content cannot reach `window.parent` or `parent.localStorage`; `referrerpolicy="no-referrer"`
+and `loading="lazy"` are also set. It does not allow top navigation or popups. Because the
+frame is opaque-origin, the hosting environment must send `Access-Control-Allow-Origin` for
+the storybook assets; GitHub Pages does this by default and the bundled self-hosted nginx
+config does the same.
 
 ##### `@load`
 
@@ -1328,13 +1332,20 @@ Extraction steps:
 
 Iframe security contract:
 
-- `sandbox="allow-scripts allow-same-origin"`;
+- `sandbox="allow-scripts"` with an opaque origin, even for a same-origin Storybook
+  URL, so framed content cannot reach `window.parent`, `parent.localStorage`, or
+  strip its own sandbox;
 - `referrerpolicy="no-referrer"`;
 - `loading="lazy"`;
 - no `allow-top-navigation` and no `allow-popups`;
 - fixed responsive height with an expand/collapse control;
 - loading, error, and "URL not configured" states;
 - an external-open link uses `rel="noopener noreferrer"`.
+
+Because the iframe is opaque-origin, storybook module and stylesheet loads are
+cross-origin. The host must send `Access-Control-Allow-Origin` for the storybook
+assets: GitHub Pages does this by default, and the bundled `docs-site` nginx config
+does the same for self-hosting.
 
 Configuration:
 

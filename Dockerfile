@@ -80,10 +80,13 @@ FROM builder AS package
 RUN npm prune --omit=dev --legacy-peer-deps --no-audit --no-fund \
     && rm -rf src tests tmp workdocs docs .decaf-docs
 
-# Optional static docs server for local inspection / self-hosting.
+# Optional static docs server for local inspection / self-hosting. The nginx
+# config serves `/storybook/**` with `Access-Control-Allow-Origin: *` because the
+# preview iframe is sandboxed to an opaque origin (GitHub Pages does the same).
 FROM nginx:1.27-alpine AS docs-site
 
 COPY --from=docs /opt/docaf/docs /usr/share/nginx/html
+COPY deploy/nginx-docs.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 LABEL org.opencontainers.image.title="@decaf-ts/docaf documentation" \
       org.opencontainers.image.description="Self-hosted docaf documentation site" \

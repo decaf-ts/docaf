@@ -157,8 +157,10 @@ export class WidgetComponent {}
 The story id is `<kebab(story-file-basename-without-.stories)>--<kebab(export)>`. Pass
 `--storybook-url` to compose the iframe URL from that id, or use `@story-iframe` with an
 allowlisted `https` origin. A class can carry both a native preview and a Storybook preview.
-The Storybook iframe is sandboxed (`allow-scripts allow-same-origin`), lazy-loaded, and shows
-loading, error, and "URL not configured" states.
+The Storybook iframe is sandboxed to an opaque origin (`allow-scripts`), lazy-loaded, and shows
+loading, error, and "URL not configured" states. Opaque-origin frames load their assets as
+cross-origin requests, so the storybook host must send `Access-Control-Allow-Origin` (GitHub
+Pages and the bundled `docs-site` nginx config do).
 
 ### Examples
 

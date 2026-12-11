@@ -54,27 +54,15 @@
         @if (error) {
           <p class="docs-storybook-error" role="alert">{{ error }}</p>
         }
-        @if (sameOrigin) {
-          <iframe
-            [src]="safeIframeUrl"
-            [attr.title]="iframeTitle"
-            sandbox="allow-scripts allow-same-origin"
-            referrerpolicy="no-referrer"
-            loading="lazy"
-            (load)="onLoad()"
-            (error)="onError()"
-          ></iframe>
-        } @else {
-          <iframe
-            [src]="safeIframeUrl"
-            [attr.title]="iframeTitle"
-            sandbox="allow-scripts"
-            referrerpolicy="no-referrer"
-            loading="lazy"
-            (load)="onLoad()"
-            (error)="onError()"
-          ></iframe>
-        }
+        <iframe
+          [src]="safeIframeUrl"
+          [attr.title]="iframeTitle"
+          sandbox="allow-scripts"
+          referrerpolicy="no-referrer"
+          loading="lazy"
+          (load)="onLoad()"
+          (error)="onError()"
+        ></iframe>
       </div>
       <p class="docs-storybook-hint">
         Story id <code>{{ storyId }}</code>
