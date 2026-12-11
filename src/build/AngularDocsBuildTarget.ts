@@ -762,7 +762,6 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     }
     snapshot.tables.search.push({
       uid: "search:theming",
-      docletUid: "doclet:@decaf-ts/docaf:DocsPageService",
       name: "Theming",
       longname: "Theming",
       kind: "tutorial",

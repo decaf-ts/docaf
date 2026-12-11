@@ -662,6 +662,85 @@ async function main(): Promise<void> {
       };
     });
 
+    await test("fixture docs build renders its class page instead of the unavailable state", async (page) => {
+      await page.goto(`${built!.baseUrl}${CLASS_ROUTE}`, {
+        waitUntil: "networkidle",
+      });
+      const heading = page.getByRole("heading", {
+        name: "RamAdapter",
+        level: 1,
+      });
+      await heading.waitFor({ state: "visible" });
+      const unavailable = page.locator(".docs-page-error");
+      const unavailableCount = await unavailable.count();
+      assert.equal(
+        unavailableCount,
+        0,
+        `fixture docs build rendered the unavailable state: ${(
+          await unavailable.first().innerText().catch(() => "")
+        ).trim()}`
+      );
+      const body = await page.locator("body").innerText();
+      assert.ok(
+        !body.includes("Documentation unavailable"),
+        "fixture docs build rendered 'Documentation unavailable'"
+      );
+      return {
+        url: page.url(),
+        heading: (await heading.textContent())?.trim() ?? null,
+        unavailableCount,
+      };
+    });
+
+    await test("synthetic theming page stays reachable and searchable by route and tokens", async (page) => {
+      await page.goto(`${built!.baseUrl}/#/theming`, {
+        waitUntil: "networkidle",
+      });
+      const heading = page.getByRole("heading", {
+        name: "Theming",
+        level: 1,
+      });
+      await heading.waitFor({ state: "visible" });
+      assert.equal(
+        await page.locator(".docs-page-error").count(),
+        0,
+        "theming route rendered the unavailable state"
+      );
+      const entry = await page.evaluate(() => {
+        const snapshot = (globalThis as Record<string, any>)
+          .__DOCAF_DOCS_SNAPSHOT__;
+        return (
+          (snapshot?.tables?.search ?? []).find(
+            (row: any) => row.uid === "search:theming"
+          ) ?? null
+        );
+      });
+      assert.ok(entry, "synthetic theming search entry is missing");
+      assert.equal(entry.route, "/theming", "theming search entry lost its route");
+      assert.ok(
+        Array.isArray(entry.tokens) && entry.tokens.includes("solar"),
+        `theming search entry lost its tokens: ${JSON.stringify(entry.tokens)}`
+      );
+
+      await page.keyboard.press("/");
+      const palette = page.locator(".docs-palette").first();
+      await palette.waitFor({ state: "visible", timeout: 5000 });
+      const input = page.locator(".docs-palette-input").first();
+      await input.fill("Theming");
+      const option = page
+        .locator(".docs-palette-option", { hasText: "Theming" })
+        .first();
+      await option.waitFor({ state: "visible", timeout: 5000 });
+      await page.keyboard.press("Enter");
+      await page.waitForURL(/#\/theming$/, { timeout: 10000 });
+      return {
+        url: page.url(),
+        heading: (await heading.textContent())?.trim() ?? null,
+        route: entry.route,
+        tokens: entry.tokens,
+      };
+    });
+
     await test("class page hydrates a mermaid fence into an accessible SVG diagram", async (page) => {
       await page.goto(`${built!.baseUrl}${MERMAID_ROUTE}`, {
         waitUntil: "networkidle",
