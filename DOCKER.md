@@ -37,7 +37,10 @@ The `docs` stage runs `npm run readme` and
 `node ./bin/docaf.mjs build --tsconfig ./tsconfig.json --include "src/**/*.ts"
 --tutorials ./workdocs/tutorials`. It uses the same direct `docaf` binary that
 the npm package exposes, including the bundled Mermaid runtime, tutorial pages,
-and footer slogan selection. The default build (no `--target`) still produces
+and footer slogan selection. It does not run `npm run build-storybook`, so this
+image's own `@story` previews use the designed missing state; add a
+`build-storybook` step to the stage if the image must ship live stories. The
+default build (no `--target`) still produces
 the CLI runtime image; `docs` and `docs-site` are opt-in targets so the
 published image stays small.
 
@@ -248,11 +251,15 @@ or load ES modules from `file://`. Serve it over HTTPS from a static host or CDN
 - Use hash routing (the default) so deep links do not require server-side
   rewrites. If you switch to path routing, configure a fallback to
   `index.html`.
-- Over HTTP the runtime fetches the snapshot from `assets/docs/snapshot.json`;
-  under `file://` it reads the generated `assets/docs/snapshot.js` instead.
-  Translations are loaded from the generated `assets/i18n/en.js` in both modes.
-- Serve snapshot JSON and hashed assets with a long-lived immutable cache. Do not
-  enable directory listing.
+- Every page is a prebuilt `<route>/index.html`. Pages load the compact
+  `assets/docs/pages.js`, `assets/docs/search.js`, and `assets/docs/navigation.js`
+  classic-script payloads, bulk-hydrate only the page index, and request the
+  compact `assets/docs/layouts/<key>.js` payload on demand. The generated pages do
+  not load `assets/docs/snapshot.js` or `snapshot.json`; the full snapshot remains
+  a tooling/build artifact. Translations are loaded from the generated
+  `assets/i18n/en.js`.
+- Serve the generated payloads and hashed assets with a long-lived immutable cache.
+  Do not enable directory listing.
 
 A restrictive Content Security Policy is recommended. The generated
 `index.html` contains a small inline script that defines

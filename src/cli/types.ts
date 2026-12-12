@@ -305,6 +305,8 @@ export interface ResolvedDocsConfig {
     url?: string;
     /** Allowed origins for explicit `@story-iframe` URLs (https). */
     origins: string[];
+    /** Story URL prefix (relative path, rooted path, or https URL), when configured. */
+    basePath?: string;
     /**
      * Absolute path of the Storybook id-map file loaded for this run.
      *
@@ -470,6 +472,14 @@ export interface DocsCliOptions {
 
   /** Origins allowed for explicit `@story-iframe` URLs. */
   storybookAllow?: string | string[];
+
+  /**
+   * URL prefix for Storybook story iframes, independent of `--base-href`.
+   *
+   * Accepts a relative path (`storybook`), a rooted path (`/stories`), or an
+   * absolute `https://` URL. Omitted keeps the `<base-href>/storybook` default.
+   */
+  storybookBasePath?: string;
 
   /**
    * Path (relative to `--cwd`) to a JSON file mapping `"file#Export"` keys to real Storybook story ids.

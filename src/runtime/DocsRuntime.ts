@@ -2,6 +2,10 @@ import { InternalError, SerializationError } from "@decaf-ts/db-decorators";
 import { DocsDatabase } from "../database/DocsDatabase";
 import type { DocsSnapshotV1 } from "../snapshot/records";
 import { hydrateDocsDatabase } from "../snapshot/hydrate";
+import {
+  hydrateDocsPageIndex,
+  type DocsPageIndexPayloadEntry,
+} from "../snapshot/page-index";
 import { validateDocsSnapshot } from "../snapshot/validate";
 
 /**
@@ -94,6 +98,33 @@ export class DocsRuntime {
     }
     validateDocsSnapshot(snapshot);
     return this.bootstrap(snapshot);
+  }
+
+  /**
+   * @description Boots the runtime from the lightweight page index.
+   * @summary Creates a fresh docs database and bulk-hydrates only the page
+   * links + metadata payload in one pass. This is the default runtime path for
+   * the static site: the router reaches prebuilt HTML pages and the in-memory
+   * adapter is used for navigation and search, not for replaying the full
+   * doclet/section snapshot. The full-snapshot {@link bootstrap} remains
+   * available for tooling and backwards-compatible consumers.
+   * @param {DocsPageIndexPayloadEntry[]} entries - page-index records.
+   * @returns {Promise<DocsDatabase>} the runtime database holding the page index.
+   */
+  async bootstrapPageIndex(
+    entries: DocsPageIndexPayloadEntry[]
+  ): Promise<DocsDatabase> {
+    const database = new DocsDatabase({
+      alias: DocsDatabase.nextAlias(
+        `${this.alias}-${Date.now().toString(36)}-${Math.random()
+          .toString(36)
+          .slice(2, 8)}`
+      ),
+    });
+    await database.initialize();
+    await hydrateDocsPageIndex(database, entries);
+    this.database = database;
+    return database;
   }
 
   async bootstrap(snapshot: DocsSnapshotV1): Promise<DocsDatabase> {

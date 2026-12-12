@@ -219,10 +219,21 @@ describe("docaf build-time plugin bundling", () => {
   it("bundles the allowlisted plugin panel, page route, theme, locale and assets", () => {
     const html = readText(path.join(primaryOutput, "index.html"));
     expect(html).not.toMatch(/type\s*=\s*["']module["']/i);
-    expect(html).toContain('src="main.js"');
-    expect(html).toContain('src="assets/docs/snapshot.js"');
-    expect(html).toContain('src="assets/i18n/en.js"');
-    expect(html).toContain('src="file-protocol-shim.js"');
+    const scripts = [
+      'src="assets/docs/navigation.js"',
+      'src="assets/docs/pages.js"',
+      'src="assets/docs/search.js"',
+      'src="assets/i18n/en.js"',
+      'src="file-protocol-shim.js"',
+      'src="main.js"',
+    ];
+    for (const script of scripts) expect(html).toContain(script);
+    const offsets = scripts.map((script) => html.indexOf(script));
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+    expect(html).not.toContain('src="assets/docs/snapshot.js"');
+    expect(
+      fs.existsSync(path.join(primaryOutput, "assets", "docs", "snapshot.js"))
+    ).toBe(true);
     expect(html).toContain(
       `<link rel="stylesheet" href="${THEME_TARGET}">`
     );
@@ -299,7 +310,11 @@ describe("docaf build-time plugin bundling", () => {
         "main.js",
         "file-protocol-shim.js",
         "assets/i18n/en.js",
-        "assets/docs/snapshot.js",
+        // Page-index payloads replaced the full snapshot on static pages;
+        // snapshot.js is still emitted but no longer referenced by pages.
+        "assets/docs/navigation.js",
+        "assets/docs/pages.js",
+        "assets/docs/search.js",
         "assets/plugins/plugins.json",
         THEME_TARGET,
         LOCALE_TARGET,

@@ -111,6 +111,29 @@ export interface DocsConfig {
     baseHref?: string;
     /** Output directory of the generated site. */
     directory?: string;
+    /**
+     * URL prefix used for Storybook story iframes, independent of `baseHref`.
+     *
+     * May be a relative path (`"storybook"`), a rooted path (`"/stories"`), or
+     * an absolute `https://` URL. When omitted the target keeps the historical
+     * `<baseHref>/storybook` prefix, so existing builds are unchanged.
+     */
+    storybookBasePath?: string;
+  };
+
+  /**
+   * Storybook hosting settings.
+   *
+   * `basePath` is an alias for `output.storybookBasePath`; `url`/`origins`
+   * control hosted previews and explicit iframe origins.
+   */
+  storybook?: {
+    /** Hosted Storybook base URL (https). */
+    url?: string;
+    /** Origins allowed for explicit `@story-iframe` URLs (https). */
+    origins?: string[];
+    /** Story URL prefix (relative path, rooted path, or https URL). */
+    basePath?: string;
   };
 
   customization?: {

@@ -120,9 +120,12 @@ export class DocsBodyLayoutComponent extends DocsBlockBase {
   private focusFirst(): void {
     const panel = this.sidebarPanel?.nativeElement;
     if (!panel) return;
-    const target = panel.querySelector<HTMLElement>(
-      'input, button, a[href]'
-    );
+    // Prefer the current page's navigation link: focusing the first focusable
+    // (the search box) would scroll the drawer back to the top and hide the
+    // active item on deep links.
+    const target =
+      panel.querySelector<HTMLElement>('a[aria-current="page"]') ??
+      panel.querySelector<HTMLElement>("input, button, a[href]");
     target?.focus();
   }
 

@@ -54,11 +54,18 @@ jest.mock("@decaf-ts/for-angular", () => {
   return { LayoutComponent, NgxRenderingEngine };
 });
 
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import {
   DOCS_ANGULAR_PREVIEWS,
   DocsAngularRuntime,
 } from "../../src/for-angular/runtime/DocsAngularRuntime";
 import { DocsPageService } from "../../src/ui/DocsPageService";
+import {
+  DocsBodyLayout,
+  DocsSiteLayout,
+} from "../../src/ui/layouts/DocsSiteLayout";
+import { DocsNavigationView, DocsSearchView } from "../../src/ui/views/DocsViews";
+import { serializeDocsLayout } from "../../src/runtime/layout-payload";
 import { cloneFixture } from "./support/fixtures";
 
 const loader = () => Promise.resolve({});
@@ -213,5 +220,157 @@ describe("DocsAngularRuntime initialization", () => {
     const service = await runtime.initialize();
     expect(service).toBeInstanceOf(DocsPageService);
     expect(runtime.initialized).toBe(true);
+  });
+});
+
+const PAGE_INDEX = [
+  {
+    uid: "page:one",
+    route: "/one",
+    href: "one/index.html",
+    title: "One",
+    kind: "page",
+  },
+  {
+    uid: "page:two",
+    route: "/two",
+    href: "two/index.html",
+    title: "Two",
+    kind: "page",
+  },
+];
+
+const SEARCH_INDEX = [
+  {
+    uid: "search:one",
+    name: "One",
+    longname: "Fixture.One",
+    kind: "class",
+    route: "/one",
+  },
+];
+
+const NAVIGATION_ITEMS = [
+  { uid: "navigation-item:main:one", label: "One", href: "/one", kind: "page" },
+  { uid: "navigation-item:main:two", label: "Two", href: "/two", kind: "page" },
+];
+
+const NAVIGATION = {
+  "navigation:main": { title: "Docs", items: NAVIGATION_ITEMS },
+};
+
+const LAYOUT_GLOBAL_KEYS = [
+  "__DOCAF_PAGES_INDEX__",
+  "__DOCAF_SEARCH_INDEX__",
+  "__DOCAF_PAGE_NAVIGATION__",
+  "__DOCAF_PAGE_LAYOUTS__",
+  "__DOCAF_ASSETS_BASE__",
+] as const;
+
+function layoutPayload(route = "/one") {
+  const layout = new DocsSiteLayout({
+    route,
+    title: "One",
+    pageUid: "page:one",
+    body: new DocsBodyLayout({
+      sidebar: new DocsNavigationView({
+        title: "Placeholder",
+        search: new DocsSearchView({ entries: [] }),
+        items: [],
+      }),
+    }),
+  });
+  return JSON.parse(
+    JSON.stringify(
+      serializeDocsLayout(layout, {
+        route,
+        prefix: "./",
+        stripSearch: true,
+        stripNavigation: true,
+        navigationUid: "navigation:main",
+        buildId: "build-test",
+      })
+    )
+  ) as Record<string, unknown>;
+}
+
+function installLeanGlobals(): void {
+  const globals = globalThis as Record<string, unknown>;
+  globals.__DOCAF_PAGES_INDEX__ = PAGE_INDEX;
+  globals.__DOCAF_SEARCH_INDEX__ = SEARCH_INDEX;
+  globals.__DOCAF_PAGE_NAVIGATION__ = NAVIGATION;
+  globals.__DOCAF_PAGE_LAYOUTS__ = { "/one": layoutPayload("/one") };
+  globals.__DOCAF_ASSETS_BASE__ = "./";
+}
+
+describe("DocsAngularRuntime lean page-index path", () => {
+  afterEach(() => {
+    const globals = globalThis as Record<string, unknown>;
+    for (const key of LAYOUT_GLOBAL_KEYS) delete globals[key];
+  });
+
+  it("hydrates only the page index from the static-site globals", async () => {
+    installLeanGlobals();
+    const fetchMock = jest.fn(async () => {
+      throw new Error("fetch must not be called for the page-index path");
+    });
+    (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
+    const runtime = new DocsAngularRuntime({});
+
+    const service = await runtime.initialize();
+    const store = service.store;
+    const counts = {
+      pageIndex: (await store.pageIndex.select().execute()).length,
+      doclets: (await store.doclets.select().execute()).length,
+      pages: (await store.pages.select().execute()).length,
+      sections: (await store.sections.select().execute()).length,
+      navigation: (await store.navigation.select().execute()).length,
+      search: (await store.search.select().execute()).length,
+    };
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(counts.pageIndex).toBe(PAGE_INDEX.length);
+    expect(counts.pageIndex).toBeGreaterThan(0);
+    expect(counts).toMatchObject({
+      doclets: 0,
+      pages: 0,
+      sections: 0,
+      navigation: 0,
+      search: 0,
+    });
+  });
+
+  it("resolves a route from its per-page payload with shared search and navigation merged", async () => {
+    installLeanGlobals();
+    const runtime = new DocsAngularRuntime({});
+
+    const layout = await runtime.resolveLayout("/one");
+
+    expect(layout).toBeInstanceOf(DocsSiteLayout);
+    expect(layout.body.sidebar.search.entries).toEqual(SEARCH_INDEX);
+    expect(layout.body.sidebar.items).toEqual(NAVIGATION_ITEMS);
+    expect(layout.body.sidebar.title).toBe("Docs");
+  });
+
+  it("rejects an unknown route with NotFoundError without requesting a layout script", async () => {
+    installLeanGlobals();
+    const layoutLoader = jest.fn(async () => undefined);
+    const runtime = new DocsAngularRuntime({});
+    await runtime.initialize({ layoutLoader });
+
+    await expect(runtime.resolveLayout("/missing")).rejects.toBeInstanceOf(
+      NotFoundError
+    );
+    expect(layoutLoader).not.toHaveBeenCalled();
+  });
+
+  it("keeps the supplied snapshot path and falls back to the page service", async () => {
+    const snapshot = cloneFixture();
+    const runtime = new DocsAngularRuntime({}, snapshot);
+
+    const layout = await runtime.resolveLayout("/docs/getting-started");
+
+    expect(layout).toBeInstanceOf(DocsSiteLayout);
+    expect(layout.body.sidebar.items.length).toBeGreaterThan(0);
   });
 });

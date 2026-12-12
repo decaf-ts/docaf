@@ -66,6 +66,14 @@
     inset: var(--docs-header-height, 3.5rem) auto 0 0;
     z-index: 120;
     width: min(20rem, 85vw);
+    /* Pin the drawer to the viewport. The generated app's global body has a
+       transform, which makes it the containing block for fixed children, so
+       "bottom: 0" would stretch the drawer to the full page height and leave
+       no inner scroll area. An explicit viewport height keeps it scrollable so
+       the active navigation item can be revealed. */
+    height: calc(100vh - var(--docs-header-height, 3.5rem));
+    height: calc(100dvh - var(--docs-header-height, 3.5rem));
+    bottom: auto;
     max-height: none;
     overflow: auto;
     padding: var(--docs-space-4, 1rem);

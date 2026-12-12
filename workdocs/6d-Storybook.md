@@ -55,22 +55,40 @@ titles or exports change; a stale or missing entry silently falls back to the de
 
 #### Live previews and static Storybook
 
+The default `npm run docs` / `npm run docs:decaf` scripts run `npm run build-storybook`
+before the docaf build. When `storybook-static/` exists, the Angular target copies it into
+`<base-href>/storybook` (for the default `--base-href ./` that is `docs/storybook/`) and
+rewrites each `@story` preview that has no hosted URL to the relative
+`iframe.html?id=<storyId>&viewMode=story` URL. Stories therefore render live in the default
+build over `file://` and over HTTP from any subpath, with no hosted Storybook and no
+`--storybook-url` required. If you invoke `docaf build` directly, run
+`npm run build-storybook` first so the catalog exists.
+
+Override the prefix with `--storybook-base-path`:
+
+```bash
+decaf docs build \
+  --base-href /manual/ \
+  --storybook-base-path /stories
+```
+
+The value may be a relative path (`storybook`), a rooted path (`/stories`), or an `https`
+URL, and is independent of `--base-href`. A relative or rooted path is used verbatim as the
+story URL prefix and the target copies `storybook-static/` there; an `https` URL points at a
+remote catalog and is not copied. The default remains `<base-href>/storybook`, so existing
+builds keep working unchanged.
+
 With `--storybook-url <https-url>`, every `@story` preview that does not declare an explicit
-`@story-iframe` gets the iframe `${url}/iframe.html?id=<storyId>`, where `<storyId>` is the
+`@story-iframe` instead gets `${url}/iframe.html?id=<storyId>`, where `<storyId>` is the
 mapped id (or the derived fallback). An explicit `@story-iframe` keeps its own URL and still
-has to pass the `--storybook-allow` origin check.
+has to pass the `--storybook-allow` origin check. `--storybook-url`, `--storybook-allow`, and
+explicit `@story-iframe` URLs must use `https` because they cross an origin boundary; the
+default relative catalog does not.
 
-The rendered docs runtime accepts only `https` iframe URLs. To see live stories from a local
-build, serve the generated docs site and the static Storybook from one HTTPS origin, and
-build the docs with that origin as `--storybook-url`. The iframe then loads
-`https://<host>/storybook-static/iframe.html?id=<storyId>` inside `docs/`; because both are
-served from the same origin its allowlist entry is already present. Opening the docs over
-plain `http`, or pointing `--storybook-url` at a non-`https` host, leaves every preview in the
-"Storybook URL is not configured" state.
-
-Build the static catalog first, then run the self-hosted docs build (the build in
-[How to use](./workdocs/5-HowToUse.md)) with `--storybook-url https://<host>` added, and
-serve the repository root so `/docs/` and `/storybook-static/` share the HTTPS origin.
+Because the iframe is sandboxed to an opaque origin, storybook module and stylesheet loads
+are cross-origin. A same-origin self-hosted catalog must therefore still send
+`Access-Control-Allow-Origin` for the storybook assets; GitHub Pages and the bundled
+`docs-site` nginx config do this.
 
 #### Static build requirements
 

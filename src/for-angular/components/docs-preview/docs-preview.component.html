@@ -6,9 +6,9 @@
         <span class="docs-preview-framework">{{ preview?.framework }}</span>
       }
     </header>
-    @if (canRenderLive && preview?.controls?.length) {
+    @if (canRenderLive && visibleControls.length) {
       <div class="docs-preview-controls" role="group" aria-label="Preview inputs">
-        @for (control of preview?.controls; track control.name) {
+        @for (control of visibleControls; track control.name) {
           <label class="docs-preview-control">
             <span class="docs-preview-control-label">
               {{ control.name }}

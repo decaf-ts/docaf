@@ -1,5 +1,6 @@
 import { Component, Input } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { docsNavigationState } from "../../runtime/DocsNavigationStateService";
 import { DocsBlockBase } from "../docs-block-base";
 import { routerRoute } from "../docs-shared";
 
@@ -31,8 +32,9 @@ export class DocsNavTreeComponent extends DocsBlockBase {
   /** @description Whether this is the top-level tree rather than a nested child. */
   @Input() root = true;
 
-  private expanded = new Set<string>();
-  private collapsed = new Set<string>();
+  private get navState() {
+    return docsNavigationState();
+  }
 
   /**
    * @description Normalizes an entry's stored route for safe RouterLink binding.
@@ -44,31 +46,48 @@ export class DocsNavTreeComponent extends DocsBlockBase {
   }
 
   /**
+   * @description Whether an entry points at the page currently being viewed.
+   * @param {{ route?: string }} item - the navigation entry.
+   * @returns {boolean} `true` for the active page, used for styling and
+   * `aria-current`.
+   */
+  isActive(item: { route?: string }): boolean {
+    return this.navState.isActive(item.route);
+  }
+
+  /**
    * @description Whether a group is expanded, honoring explicit open/closed
-   * state and defaulting small groups to expanded.
+   * state, auto-opening the ancestors of the active page, and defaulting small
+   * groups to expanded.
    * @param {{ uid: string; children?: unknown[] }} item - the navigation entry.
    * @returns {boolean} `true` when the group's children are visible.
    */
   isExpanded(item: { uid: string; children?: unknown[] }): boolean {
     if (!item.children?.length) return false;
-    if (this.expanded.has(item.uid)) return true;
-    if (this.collapsed.has(item.uid)) return false;
+    if (this.navState.isExpanded(item.uid)) return true;
+    if (this.navState.isCollapsed(item.uid)) return false;
+    if (this.containsActive(item)) return true;
     return item.children.length <= 3;
   }
 
   /**
-   * @description Opens or closes a group, recording explicit state so the
-   * default rule does not override the user's choice.
+   * @description Opens or closes a group, recording explicit state in the shared
+   * navigation store so the choice persists across page changes.
    * @param {{ uid: string; children?: unknown[] }} item - the navigation entry.
    */
   toggle(item: { uid: string; children?: unknown[] }): void {
-    if (this.isExpanded(item)) {
-      this.expanded.delete(item.uid);
-      this.collapsed.add(item.uid);
-    } else {
-      this.collapsed.delete(item.uid);
-      this.expanded.add(item.uid);
+    this.navState.setExpanded(item.uid, !this.isExpanded(item));
+  }
+
+  private containsActive(item: { children?: unknown[] }): boolean {
+    for (const child of (item.children ?? []) as {
+      route?: string;
+      children?: unknown[];
+    }[]) {
+      if (this.navState.isActive(child.route)) return true;
+      if (child.children?.length && this.containsActive(child)) return true;
     }
+    return false;
   }
 
   get treeItems(): {

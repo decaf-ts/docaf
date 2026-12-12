@@ -1,6 +1,5 @@
 import type { Repository } from "@decaf-ts/core";
 import type { RamAdapter } from "@decaf-ts/core/ram";
-import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { DocsDatabase } from "../database/DocsDatabase";
 import type { DocsModel } from "../models";
 import type { DocsSnapshotV1, DocsTableName } from "./records";
@@ -12,18 +11,14 @@ async function upsertAll(
   models: DocsModel[]
 ): Promise<void> {
   if (!models.length) return;
-  const creates: DocsModel[] = [];
-  const updates: DocsModel[] = [];
-  for (const model of models) {
-    const id = (model as unknown as Record<string, string>).uid;
-    try {
-      await repository.read(id);
-      updates.push(model);
-    } catch (error) {
-      if (error instanceof NotFoundError) creates.push(model);
-      else throw error;
-    }
+  const existing = await repository.select().execute();
+  if (!existing.length) {
+    await repository.createAll(models);
+    return;
   }
+  const existingIds = new Set(existing.map((record) => record.uid));
+  const creates = models.filter((model) => !existingIds.has(model.uid));
+  const updates = models.filter((model) => existingIds.has(model.uid));
   if (creates.length) await repository.createAll(creates);
   if (updates.length) await repository.updateAll(updates);
 }

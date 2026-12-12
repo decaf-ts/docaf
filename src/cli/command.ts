@@ -121,6 +121,10 @@ function addSourceOptions(command: Command): Command {
     .option("--layout <mappings...>", "TDS-compatible layout mappings (compatibility only)")
     .option("--storybook-url <url>", "Hosted Storybook base URL (https) used to compose iframe URLs")
     .option("--storybook-allow <origins...>", "Allowed https origins for explicit @story-iframe URLs")
+    .option(
+      "--storybook-base-path <path>",
+      "Story URL prefix for Storybook iframes (relative path, rooted path, or https URL; defaults to <base-href>/storybook)"
+    )
     .option("--logo <path>", "Logo image path or URL consumed by the renderer")
     .option("--title <title>", "Site title override (defaults to the project name)")
     .option("--nav-link <links...>", 'Header navigation links as "label=url" pairs')
@@ -169,6 +173,7 @@ function toCliOptions(options: BuildCommandOptions): DocsCliOptions {
     layouts: options.layout,
     storybookUrl: options.storybookUrl,
     storybookAllow: options.storybookAllow,
+    storybookBasePath: options.storybookBasePath,
     logo: options.logo,
     title: options.title,
     navLinks: options.navLink,

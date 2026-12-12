@@ -47,6 +47,7 @@ const SOURCE_OPTIONS = [
   "--layout",
   "--storybook-url",
   "--storybook-allow",
+  "--storybook-base-path",
   "--logo",
   "--title",
   "--nav-link",

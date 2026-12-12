@@ -75,6 +75,7 @@ All three subcommands accept the same source and target options.
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
 | `--storybook-url <https-url>` | none | Hosted Storybook base URL used to compose `iframe.html?id=<storyId>` preview URLs |
 | `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@story-iframe` URLs |
+| `--storybook-base-path <path>` | `<base-href>/storybook` | Story URL prefix for Storybook iframes, independent of `--base-href` (relative path, rooted path, or `https` URL) |
 | `--logo <path-or-url>` | none | Logo image path or URL consumed by the renderer |
 | `--title <text>` | project name | Site/HTML title override |
 | `--nav-link <label=url...>` | none | Header navigation links; repeat the flag for more than one link |
@@ -145,9 +146,16 @@ output untouched. The snapshot is written once and is never mutated by a rendere
 
 Set `--base-href ./` when the output must work when `index.html` is opened directly from
 disk (`file://`) or when it is served from a subpath. The generated app uses hash routing,
-relative asset URLs, and a classic script bundle; under `file://` it reads the snapshot from
-`assets/docs/snapshot.js` and over HTTP it fetches `assets/docs/snapshot.json`. Use
+relative asset URLs, and a classic script bundle. Every page is a prebuilt
+`<route>/index.html`; pages load the compact `assets/docs/pages.js`, `assets/docs/search.js`,
+and `assets/docs/navigation.js` payloads, bulk-hydrate only the page index, and fetch the
+compact per-route layout under `assets/docs/layouts/` on demand. The full
+`assets/docs/snapshot.js` / `snapshot.json` is not loaded by generated pages. Use
 `--base-href /` only for root-served HTTP deployments.
+
+When `storybook-static/` exists (the `docs` / `docs:decaf` scripts build it), it is copied to
+the Storybook prefix and `@story` iframes point there; `--storybook-base-path` overrides the
+default `<base-href>/storybook` prefix.
 
 ### `decaf docs snapshot`
 

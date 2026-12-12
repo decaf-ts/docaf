@@ -1,4 +1,5 @@
 import { Metadata } from "@decaf-ts/decoration";
+import { NotFoundError } from "@decaf-ts/db-decorators";
 import { DocsDatabase } from "../../src/database/DocsDatabase";
 import { DocumentationCompiler } from "../../src/generator/compiler/DocumentationCompiler";
 import { DocPageModel, DocSectionModel } from "../../src/models";
@@ -570,9 +571,12 @@ describe("Angular docs renderer contract", () => {
     expect(route).toBeDefined();
     expect((await service.resolvePage(CLASS_ROUTE)).uid).toBe(route?.pageUid);
 
-    const fallback = await service.resolvePage("/docs/does-not-exist");
-    expect(fallback.kind).toBe("home");
-    expect(fallback).toBeInstanceOf(DocPageModel);
+    await expect(
+      service.resolvePage("/docs/does-not-exist")
+    ).rejects.toBeInstanceOf(NotFoundError);
+    const home = await service.resolvePage("/");
+    expect(home.kind).toBe("home");
+    expect(home).toBeInstanceOf(DocPageModel);
   });
 
   it("supportsSearch: filters by term and returns navigable results", async () => {
@@ -604,11 +608,27 @@ describe("Angular docs renderer contract", () => {
   it("resolves the home layout through the same site shell", async () => {
     const layout = await service.resolveLayout("/");
     expect(layout.body.content).toBeInstanceOf(DocsHomeLayout);
+    const sections = (layout.body.content as DocsHomeLayout).sections.items;
+    const titles = sections.map((section) => section.title);
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        "Tutorials",
+        "Components",
+        "Classes",
+        "Interfaces",
+      ])
+    );
+    expect(titles).not.toContain("API");
     expect(
-      (layout.body.content as DocsHomeLayout).sections.items.map(
-        (section) => section.title
-      )
-    ).toEqual(expect.arrayContaining(["API", "Components"]));
+      sections
+        .find((section) => section.title === "Components")
+        ?.members?.map((member) => member.name)
+    ).toContain("DocWidgetComponent");
+    expect(
+      sections
+        .find((section) => section.title === "Classes")
+        ?.members?.map((member) => member.name)
+    ).toContain("RamAdapter");
     expect(layout.route).toBe("/");
   });
 });

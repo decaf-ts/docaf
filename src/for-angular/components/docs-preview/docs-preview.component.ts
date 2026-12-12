@@ -3,6 +3,7 @@ import { RouterLink } from "@angular/router";
 import { ChangeDetectorRef } from "@angular/core";
 import { Component } from "@angular/core";
 import { ComponentRef } from "@angular/core";
+import { ElementRef } from "@angular/core";
 import { SimpleChanges } from "@angular/core";
 import { Type } from "@angular/core";
 import { ViewChild } from "@angular/core";
@@ -46,6 +47,9 @@ export class DocsPreviewComponent extends DocsBlockBase {
   @ViewChild("previewHost", { read: ViewContainerRef })
   previewHost?: ViewContainerRef;
 
+  @ViewChild("previewHost", { read: ElementRef })
+  previewHostElement?: ElementRef<HTMLElement>;
+
   error?: string;
   loading = false;
   hasComponent = false;
@@ -59,6 +63,7 @@ export class DocsPreviewComponent extends DocsBlockBase {
 
   private componentRef?: ComponentRef<Record<string, unknown>>;
   private subscriptions: (() => void)[] = [];
+  private previewKey?: string;
 
   constructor(
     injector: Injector,
@@ -90,11 +95,16 @@ export class DocsPreviewComponent extends DocsBlockBase {
   }
 
   /**
-   * @description Whether the preview can mount a live component with meaningful
-   * content. Required inputs must all have a usable value, and at least one
-   * input must produce visible content; otherwise the designed fallback is
-   * shown instead of an empty stage or a required-input (NG0950) error.
-   * @returns {boolean} `true` when a live render has usable, visible content.
+   * @description Whether the preview can mount a live component.
+   * @summary A native preview mounts whenever a preview loader is registered and
+   * none of its required inputs are missing a usable value, even when the build
+   * recorded no initial props: most documented components carry their own
+   * defaults and render meaningful content on their own. Requiring at least one
+   * visible input value would otherwise leave every such page on the designed
+   * fallback instead of showing the live component. Components whose required,
+   * runtime-only inputs cannot be supplied keep the designed fallback so no
+   * required-input (NG0950) error is thrown.
+   * @returns {boolean} `true` when a live render can be mounted.
    */
   get canRenderLive(): boolean {
     const preview = this.preview;
@@ -104,8 +114,21 @@ export class DocsPreviewComponent extends DocsBlockBase {
       (control) => control.required && !this.hasUsableValue(control.value)
     );
     if (hasMissingRequiredInput) return false;
-    return Object.values(preview.initialProps ?? {}).some((value) =>
-      this.hasVisibleContent(value)
+    return Boolean(
+      this.runtime.previewLoader(preview.entry) ??
+        this.runtime.previewLoader(preview.uid)
+    );
+  }
+
+  /**
+   * @description The preview controls worth showing: required inputs plus any
+   * input that already carries a usable value. Inherited, unset block inputs
+   * (children, className, ...) are hidden so the preview stays focused on the
+   * documented component's real surface.
+   */
+  get visibleControls(): DocsPreviewControlEntry[] {
+    return (this.preview?.controls ?? []).filter(
+      (control) => control.required || this.hasUsableValue(control.value)
     );
   }
 
@@ -129,18 +152,6 @@ export class DocsPreviewComponent extends DocsBlockBase {
     if (typeof value === "object")
       return Object.keys(value as Record<string, unknown>).length > 0;
     return true;
-  }
-
-  /**
-   * @description Whether a preview input value produces visible content on its
-   * own. Boolean flags and empty values do not count, so a component whose only
-   * props are flags shows the designed fallback rather than an empty stage.
-   * @param {unknown} value - the candidate input value.
-   * @returns {boolean} `true` when the value renders visible content.
-   */
-  private hasVisibleContent(value: unknown): boolean {
-    if (typeof value === "boolean") return false;
-    return this.hasUsableValue(value);
   }
 
   /**
@@ -221,17 +232,23 @@ export class DocsPreviewComponent extends DocsBlockBase {
       if (!loader) return;
       const component = (await loader()) as Type<Record<string, unknown>>;
       if (!this.previewHost) return;
+      const key = preview.entry || preview.uid;
+      if (!claimPreview(runtime, key, this.previewContainer())) return;
+      this.previewKey = key;
       const ref = this.previewHost.createComponent(component);
       this.componentRef = ref;
       this.hasComponent = true;
-      const inputs: Record<string, unknown> = {
-        ...preview.initialProps,
-        ...Object.fromEntries(
-          (preview.controls ?? [])
-            .filter((control) => control.value !== undefined)
-            .map((control) => [control.alias ?? control.name, control.value])
-        ),
-      };
+      this.mountIntoHost(ref);
+      const controls = preview.controls ?? [];
+      const publicName = new Map(
+        controls.map((control) => [control.name, control.alias ?? control.name])
+      );
+      const inputs: Record<string, unknown> = {};
+      for (const [name, value] of Object.entries(preview.initialProps ?? {}))
+        inputs[publicName.get(name) ?? name] = value;
+      for (const control of controls)
+        if (control.value !== undefined)
+          inputs[control.alias ?? control.name] = control.value;
       for (const [name, value] of Object.entries(inputs)) {
         if (!this.hasUsableValue(value)) continue;
         try {
@@ -244,10 +261,27 @@ export class DocsPreviewComponent extends DocsBlockBase {
       this.changeDetector.detectChanges();
     } catch (error) {
       this.error = "Preview failed to load: " + ((error as Error).message ?? error);
+      this.releasePreview();
     } finally {
       this.loading = false;
       this.changeDetector.detectChanges();
     }
+  }
+
+  // ViewContainerRef inserts the created component next to its anchor element,
+  // which would leave the parcel outside `.docs-preview-host`. Move the
+  // component host inside the host element so the stage owns the live preview
+  // and the documented `data-preview-*` host wrapper contains it.
+  private mountIntoHost(ref: ComponentRef<Record<string, unknown>>): void {
+    const host = this.previewHostElement?.nativeElement;
+    const element = (ref.location as { nativeElement?: HTMLElement } | undefined)
+      ?.nativeElement;
+    if (!host || !element || element.parentNode === host) return;
+    host.appendChild(element);
+  }
+
+  private previewContainer(): Node | undefined {
+    return this.previewHostElement?.nativeElement;
   }
 
   private subscribeOutputs(ref: ComponentRef<Record<string, unknown>>): void {
@@ -286,6 +320,69 @@ export class DocsPreviewComponent extends DocsBlockBase {
     this.subscriptions = [];
     this.componentRef?.destroy();
     this.componentRef = undefined;
+    this.releasePreview();
   }
 
+  private releasePreview(): void {
+    if (!this.previewKey) return;
+    releasePreview(this.runtime, this.previewKey, this.previewContainer());
+    this.previewKey = undefined;
+  }
+
+}
+
+// Per-runtime set of preview keys currently mounted, keyed by the preview's
+// host container. A nested preview instance (one rendered inside another
+// mounted preview's host, directly or through a layout) that re-enters the same
+// key falls back instead of recursing without bound. Independent duplicate
+// instances elsewhere in the DOM still mount, so a hidden or repeated preview
+// cannot starve the visible one by claiming the key first.
+const activePreviews = new WeakMap<object, Map<string, Set<Node>>>();
+
+function previewClaims(runtime: object): Map<string, Set<Node>> {
+  let claims = activePreviews.get(runtime);
+  if (!claims) {
+    claims = new Map<string, Set<Node>>();
+    activePreviews.set(runtime, claims);
+  }
+  return claims;
+}
+
+function isNestedPreview(node: Node, ancestor: Node): boolean {
+  if (node === ancestor) return true;
+  if (typeof ancestor.contains === "function")
+    return ancestor.contains(node);
+  let current = node.parentNode;
+  while (current) {
+    if (current === ancestor) return true;
+    current = current.parentNode;
+  }
+  return false;
+}
+
+function claimPreview(
+  runtime: object,
+  key: string,
+  host: Node | undefined
+): boolean {
+  if (!host) return true;
+  const claims = previewClaims(runtime);
+  let hosts = claims.get(key);
+  if (!hosts) {
+    hosts = new Set<Node>();
+    claims.set(key, hosts);
+  }
+  for (const existing of hosts)
+    if (isNestedPreview(host, existing)) return false;
+  hosts.add(host);
+  return true;
+}
+
+function releasePreview(
+  runtime: object,
+  key: string,
+  host: Node | undefined
+): void {
+  if (!host) return;
+  activePreviews.get(runtime)?.get(key)?.delete(host);
 }

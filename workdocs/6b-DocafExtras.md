@@ -55,6 +55,7 @@ All three commands accept the source, customization, and target options below.
 | `--layout <mappings...>` | snapshot layouts | TDS-compatible layout mappings (compatibility only) |
 | `--storybook-url <https-url>` | none | Hosted Storybook base used to compose `iframe.html?id=<mapped story id>` URLs |
 | `--storybook-allow <origins...>` | none | Allowed `https` origins for explicit `@story-iframe` URLs |
+| `--storybook-base-path <path>` | `<base-href>/storybook` | Story URL prefix for Storybook iframes, independent of `--base-href` (relative path, rooted path, or `https` URL) |
 | `--logo <path-or-url>` | none | Brand logo consumed by the header |
 | `--title <text>` | project name | HTML title and header title |
 | `--nav-link <label=url...>` | none | Header navigation links |
@@ -230,21 +231,39 @@ The companion `.decaf-docs/build-cache.json` stores the input fingerprint, schem
 generation timestamp, project identity, snapshot file name, and per-table counts. It is used
 only to decide whether extraction can be reused; it does not change the snapshot contract.
 
-In the browser the runtime hydrates the same snapshot. Under `file://` the Angular build
-reads `assets/docs/snapshot.js` (a global data script); over HTTP it fetches
-`assets/docs/snapshot.json`.
+The generated site does not hydrate the full snapshot in the browser. Each build emits a real
+`<route>/index.html` per page plus three compact classic-script payloads: `assets/docs/pages.js`
+(`__DOCAF_PAGES_INDEX__`, page links and metadata only), `assets/docs/search.js`
+(`__DOCAF_SEARCH_INDEX__`), and `assets/docs/navigation.js` (`__DOCAF_PAGE_NAVIGATION__`). The
+runtime bulk-hydrates only the page index into the `RamAdapter`-backed `DocPageIndexModel`
+repository in one pass. Full-snapshot hydration (`assets/docs/snapshot.js` or
+`assets/docs/snapshot.json`) remains available to programmatic consumers and build-time static
+rendering, but generated pages do not load it.
 
 #### Angular renderer architecture
 
 The Angular target builds a standalone static app from the snapshot. It is assembled in
 `<output>/.docaf-angular-app` and then published to the output directory.
 
-- **Generated app.** The target writes an Angular application with hash routing, a
-  `DocsPageHostComponent` wildcard route, the docs runtime providers, the snapshot/i18n data
-  scripts, and a generated preview registry.
-- **Page resolution.** `DocsPageService` resolves a route to a `DocPageModel` and returns the
-  page's nested layout graph. It handles the home page, global page, symbol pages, component
-  pages, tutorial pages, and source pages.
+- **Generated app.** The target writes a real `<route>/index.html` for every page (and injects
+  the home page into the root `index.html`), the `pages.js` / `search.js` / `navigation.js`
+  data scripts, one `assets/docs/layouts/<key>.js` payload per route, a
+  `DocsPageHostComponent` wildcard route for client-side enhancement, the docs runtime
+  providers, the i18n data script, and a generated preview registry. The default favicon is
+  the decaf icon.
+- **Page resolution.** At build time `DocsPageService` resolves a route to a `DocPageModel` and
+  returns the page's nested layout graph; `StaticSiteRenderer` serializes that graph into the
+  page HTML and the compact per-route layout payload. In the browser
+  `DocsAngularRuntime.resolveLayout` canonicalizes the route, reads the payload from the
+  `__DOCAF_PAGE_LAYOUTS__` registry (injecting
+  `assets/docs/layouts/<key>.js` on demand or calling a supplied `layoutLoader`), then merges
+  the separate `__DOCAF_SEARCH_INDEX__` search entries and the matching
+  `__DOCAF_PAGE_NAVIGATION__` navigation items. It falls back to the snapshot-backed
+  `DocsPageService` only for tooling consumers that supplied a full snapshot. The loader key is
+  the canonical route slug plus an FNV-1a hash, and a payload carries
+  `{ version, route, navigationUid, buildId, layout }`; model nodes are tagged with
+  `__model` so the runtime can reconstruct them, and relative `iframeUrl` values are rebased
+  to the page.
 - **Semantic blocks.** The site is composed from standalone Angular components, one per
   BetterDocs block: site layout, header, footer, brand, sidebar, navigation tree,
   breadcrumbs, table of contents, symbol header, signature, members, sections, parameters,
@@ -256,11 +275,24 @@ The Angular target builds a standalone static app from the snapshot. It is assem
   keeps the page model portable across future renderer targets.
 - **Previews.** Native component previews are registered under the `DOCS_ANGULAR_PREVIEWS`
   token with a generated `preview-registry.ts`. The registry imports the real standalone
-  Angular component when it can, or a synthetic preview component otherwise. Storybook
-  previews are skipped by the native registry and rendered by `docs-storybook`.
+  Angular component when it can, or a synthetic preview component otherwise. Static pages
+  carry a deterministic `.docs-preview-host[data-preview-key]` element; `DocsPreviewComponent`
+  mounts the real component inside that host, resolves recorded inputs through their public
+  Angular aliases, and shows only required or populated controls. It claims each preview key
+  per host container so a nested duplicate falls back instead of recursing, then releases the
+  claim when the preview is destroyed. Storybook previews are skipped by the native registry
+  and rendered by `docs-storybook`.
+- **Navigation state.** `DocsNavigationStateService` keeps the sidebar's open/closed groups and
+  scroll offset in a shared module-level store mirrored to
+  `sessionStorage["docaf:nav-state:v1"]` (debounced writes). The active route is read from the
+  hash (the generated site uses hash routing) or the pathname, ancestors of the active page
+  auto-expand, and the active link gets `aria-current="page"`. On the next page the sidebar
+  restores the saved offset, or reveals the active item when there is no saved offset, so
+  navigation does not reset the menu.
 - **File protocol support.** The build rewrites the output for `--base-href ./`: relative
-  asset URLs, a classic script bundle, a history shim for hash routing, and data-script
-  snapshot/i18n payloads. The site works when `index.html` is opened directly from disk.
+  asset URLs, a classic script bundle, a history shim for hash routing, and
+  page-index/search/navigation/i18n data scripts. The site works when `index.html` is opened
+  directly from disk.
 - **Styling and accessibility.** The target ships a single docs stylesheet with light and
   dark tokens, a responsive three-zone layout (sidebar, article, TOC), a slim sticky header,
   keyboard-operable drawers and search, skip links, labelled scroll regions, and reduced
@@ -272,9 +304,17 @@ The Angular target builds a standalone static app from the snapshot. It is assem
   The diagram is re-rendered when the theme changes; a broken diagram keeps its source visible
   and shows a readable error. The runtime is lazy, so pages without diagrams do not pay its
   cost.
+- **Storybook catalog.** When `storybook-static/` exists, the target copies it into the
+  configured Storybook prefix (default `<base-href>/storybook`) and rewrites each `@story`
+  iframe that has no hosted URL to the relative `iframe.html?id=<storyId>&viewMode=story` URL,
+  so the default build renders live stories locally. `--storybook-base-path` overrides the
+  prefix; a configured `https` prefix is used as-is and is not copied. Previews already
+  composed with `--storybook-url` keep that hosted URL. The npm `docs` and `docs:decaf`
+  scripts run `npm run build-storybook` first.
 - **Customization.** `__DOCAF_DOCS_CONFIG__` carries `logo`, `title`, `navLinks`, and the
   build-selected `slogan` into the renderer. `trackingCode` is injected into `index.html`, and
-  `staticFiles` are copied into the public site root.
+  `staticFiles` are copied into the public site root. Without a configured `logo`, the build
+  falls back to the bundled decaf icon for both the brand and the favicon.
 - **Footer slogan.** At build time docaf reads the documented repository's
   `workdocs/assets/slogans.json`; when that file is absent it combines the slogans from the
   installed `node_modules/@decaf-ts/*` packages, and when none exist it uses the decaf CLI
@@ -404,7 +444,13 @@ decaf docs build \
 
 `--storybook-url` composes `${base}/iframe.html?id=<storyId>` for stories that do not provide
 an explicit iframe. `--storybook-allow` is the allowlist for `@story-iframe` origins; the
-base URL's origin is added automatically. Both must be `https`.
+base URL's origin is added automatically. Both must be `https`. `--storybook-base-path`
+overrides the prefix used for story iframes independently of `--base-href` (relative path,
+rooted path, or `https` URL) and defaults to `<base-href>/storybook`, so the default build is
+unchanged. The npm `docs` and `docs:decaf` scripts run `npm run build-storybook` before the
+docaf build, so a local `storybook-static/` is copied to that prefix and stories render live
+without a hosted Storybook; `--storybook-url`, `--storybook-allow`, and explicit
+`@story-iframe` URLs stay `https`-only because they cross an origin boundary.
 
 When a `.storybook/story-id-map.json` exists under the project root, docaf auto-detects it and
 uses its real Storybook ids for `<storyId>`, falling back to the file-name-derived id for
@@ -453,13 +499,15 @@ project. Build the static site with `docker build --target docs-site -t decaf-ts
 or copy it from the `docs` stage (see [DOCKER.md](./DOCKER.md)).
 
 **Self-hosting.** This repository documents itself. `npm run docs` composes the README,
-removes the old site, builds docaf, and runs the direct `docaf` binary with the local package;
-`npm run docs:decaf` runs the same build through the `decaf docs` cli-module path:
+builds the Storybook catalog, removes the old site, builds docaf, and runs the direct `docaf`
+binary with the local package; `npm run docs:decaf` runs the same build through the
+`decaf docs` cli-module path:
 
 ```bash
-npm run readme     # compose README.md from workdocs/
-npm run docs       # readme + build + self-hosted API site into docs/ via docaf
-npm run docs:decaf # the same build through `decaf docs build`
+npm run readme         # compose README.md from workdocs/
+npm run build-storybook # static catalog in storybook-static/ for live @story previews
+npm run docs           # readme + storybook + build + self-hosted API site into docs/ via docaf
+npm run docs:decaf     # the same build through `decaf docs build`
 ```
 
 The generated site lives in `docs/` and is published from the repository. The build resolves
@@ -498,7 +546,7 @@ import { AngularDocsBuildTarget } from "@decaf-ts/docaf/build";
 | `createDocsCommand` | Builds the `docs` commander command group for a custom CLI host. |
 | `resolveDocsConfig` / `resolveDocsInputs` | Resolve CLI options into a config and select/fingerprint the source files. |
 | `DocsCliOrchestrator` | Runs snapshot or full build mode with caching, staging, and atomic publish. |
-| `AngularDocsBuildTarget` | Prepares and builds the Angular site from a snapshot. |
+| `AngularDocsBuildTarget` | Prepares and builds the Angular site from a snapshot; honors `output.storybookBasePath` / `storybook.basePath` and the default `<baseHref>/storybook` Storybook prefix. |
 
 Example: build a snapshot without the CLI.
 

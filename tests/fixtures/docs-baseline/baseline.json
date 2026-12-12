@@ -23,9 +23,9 @@
     "path": "tests/fixtures/docs-baseline/snapshot.json",
     "buildId": "d0-zero-plugin",
     "sourceRevision": "d0-baseline",
-    "contentHash": "026b5a331a8d2a77",
-    "snapshotHash": "46ca9aab1b27fca6",
-    "sha256": "973de099d229131734e65a3409df89dfa78585ea0b10e4e953513d043c0bd6b6"
+    "contentHash": "9e1b66acf1350df7",
+    "snapshotHash": "82936806b8c33a66",
+    "sha256": "f5e8efa5f153a8836bfdd454f65e2a630d8c721576946de4be3639db02ae1f3c"
   },
   "routes": {
     "class": "/#/docs/classes/RamAdapter"
@@ -33,11 +33,11 @@
   "dom": {
     "served": {
       "path": "tests/fixtures/docs-baseline/dom/served-class.html",
-      "sha256": "fafaf27c9da3aab67c2f77825f90f71d02dc4aa6c28546c352ad3305ece6342d"
+      "sha256": "7bc8525c59e39104eef077e258de5854382279a448062734e15671e66c7c292b"
     },
     "file": {
       "path": "tests/fixtures/docs-baseline/dom/file-class.html",
-      "sha256": "fafaf27c9da3aab67c2f77825f90f71d02dc4aa6c28546c352ad3305ece6342d"
+      "sha256": "7bc8525c59e39104eef077e258de5854382279a448062734e15671e66c7c292b"
     }
   },
   "regeneration": "npm run build && node scripts/baseline/generate.mjs (compare with --check)"

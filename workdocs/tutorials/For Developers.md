@@ -72,11 +72,46 @@ component folders under `src/for-angular/components/`). The Angular target copie
 a generated app and builds it in a staging directory; the built site is moved to the output
 directory only after the build succeeds, so a failed build leaves the previous output untouched.
 
-**File-open output strategy.** The emitted site uses hash routing and relative asset URLs
-(`--base-href ./` by default). Under `file://` an injected `file-protocol-shim.js` plus the global
-`assets/docs/snapshot.js` script feed the snapshot to the runtime without network access; over
-HTTP the runtime fetches `assets/docs/snapshot.json` instead. `--base-href /` is only for sites
-always served from the domain root.
+**Static boot and file-open strategy.** The emitted site uses hash routing and relative asset URLs
+(`--base-href ./` by default). Every page loads the compact page index (`assets/docs/pages.js`),
+search (`assets/docs/search.js`), and navigation (`assets/docs/navigation.js`) payloads; the default
+runtime hydrates only the page index in a single bulk pass. Each route then renders from a compact
+per-page layout payload under `assets/docs/layouts/`, loaded on demand, so generated pages never
+load or embed the full snapshot. Under `file://` an injected `file-protocol-shim.js` plus the same
+classic-script payloads boot the runtime without network access. The full `assets/docs/snapshot.js`
+artifact is retained only for build-time static rendering and tooling consumers. `--base-href /`
+is only for sites always served from the domain root.
+
+**Page index and layout loader contract.** `StaticSiteRenderer` renders every page to a real
+`<route>/index.html` and `AngularDocsBuildTarget` writes the compact payloads. The runtime's
+`DocsRuntime.bootstrapPageIndex` bulk-creates `DocPageIndexModel` records in one pass; the
+page index carries only route, static href, title, kind, breadcrumbs, anchors, search tokens,
+and order. `DocsAngularRuntime.resolveLayout` canonicalizes the route and reads the serialized
+`DocsSiteLayout` from `__DOCAF_PAGE_LAYOUTS__`, injecting
+`assets/docs/layouts/<slug>-<hash>.js` on demand (or calling a host-supplied `layoutLoader`).
+A payload is `{ version, route, navigationUid, buildId, layout }`; model nodes are tagged with
+`__model` for reconstruction and relative iframe URLs are rebased to the page. The loader
+merges the separate `__DOCAF_SEARCH_INDEX__` entries and the `__DOCAF_PAGE_NAVIGATION__`
+navigation items, and only falls back to the full-snapshot `DocsPageService` for tooling
+consumers that supplied one.
+
+**Live preview hosts.** Component pages carry a deterministic
+`.docs-preview-host[data-preview-key]` element. `DocsPreviewComponent` mounts the real
+standalone Angular component inside that host, resolves recorded inputs through their public
+Angular aliases, shows only required or populated controls, and claims each preview key per
+host so a nested duplicate falls back instead of recursing. Storybook stories are rendered by
+`docs-storybook` from the story iframe URL emitted at build time: the default `docs` /
+`docs:decaf` scripts run `npm run build-storybook`, the target copies `storybook-static/` into
+`<base-href>/storybook`, and `--storybook-base-path` overrides that prefix (relative, rooted,
+or `https`). Hosted `--storybook-url` / `--storybook-allow` and explicit `@story-iframe` URLs
+remain `https`-only.
+
+**Navigation state.** `DocsNavigationStateService` is a shared module-level store mirrored to
+`sessionStorage["docaf:nav-state:v1"]` (debounced) that remembers expanded/collapsed groups and
+the sidebar scroll offset. It derives the active route from the hash or pathname, auto-expands
+the ancestors of the active page, marks the active link with `aria-current="page"`, and
+restores the saved scroll offset (or reveals the active item) on the next page, so the menu
+does not reset across navigation, deep links, or back/forward.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#E8F0FE", "primaryBorderColor": "#7BAAF7", "primaryTextColor": "#1F2937", "lineColor": "#6B7280", "actorBkg": "#E8F0FE", "actorBorder": "#7BAAF7", "actorTextColor": "#1F2937", "signalColor": "#4B5563", "signalTextColor": "#1F2937", "labelBoxBkgColor": "#FDF2E3", "labelBoxBorderColor": "#F0C674", "labelTextColor": "#1F2937", "loopTextColor": "#1F2937", "noteBkgColor": "#FDF2E3", "noteBorderColor": "#F0C674"}}}%%
@@ -96,21 +131,21 @@ sequenceDiagram
     activate Snap
     Snap-->>CLI: immutable snapshot
     deactivate Snap
-    CLI->>Site: copy snapshot, build, rewrite index.html
+    CLI->>Site: render per-page HTML + payloads, build, rewrite index.html
     activate Site
     Site-->>CLI: build succeeded
     deactivate Site
     CLI->>CLI: move staging into output
     App->>Site: open docs/index.html
     activate Site
-    alt file:// protocol
-        Site-->>App: snapshot.js + file-protocol-shim.js globals
-    else http(s)
-        Site-->>App: fetch assets/docs/snapshot.json
-    end
+    Site-->>App: pages.js + search.js + navigation.js (+ shim under file://)
     deactivate Site
-    App->>App: hydrate DocsRuntime
+    App->>App: bootstrap page index in one bulk pass
     activate App
+    App->>Site: request assets/docs/layouts/[route].js on demand
+    activate Site
+    Site-->>App: compact per-page layout payload
+    deactivate Site
     App->>App: render pages via NgxRenderingEngine
     deactivate App
 ```
@@ -122,13 +157,17 @@ sequenceDiagram
 | `npm run build` | Development build into `lib/` and `dist/` |
 | `npm run build:prod` | Optimized production build |
 | `npm run lint` / `npm run lint-fix` | ESLint, with or without automatic fixes |
-| `npm run docs` | `readme` + clean `docs/` + build + `decaf docs build` |
+| `npm run docs` | `readme` + `build-storybook` + clean `docs/` + build + `decaf docs build` |
 | `npm run readme` | Compose `README.md` from `workdocs/` with `markdown-include` |
+| `npm run build-storybook` | Build the static Storybook catalog into `storybook-static/` |
 
 `npm run docs` dogfoods the generator against `src/` with arguments only: it composes the README,
-builds the package, then runs `decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"
---renderer angular --output ./docs --base-href ./ --configuration production`. It calls the
-`decaf` binary from the local `@decaf-ts/cli` devDependency; run `npm ci` before using it.
+builds the Storybook catalog, builds the package, then runs `decaf docs build --tsconfig
+./tsconfig.json --include "src/**/*.ts" --renderer angular --output ./docs --base-href ./
+--configuration production`. The catalog step is what makes the default build's `@story` and
+`@component` previews live; `storybook-static/` is copied to `<base-href>/storybook` (override
+with `--storybook-base-path`). It calls the `decaf` binary from the local `@decaf-ts/cli`
+devDependency; run `npm ci` before using it.
 
 ### Tests
 

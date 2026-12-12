@@ -28,7 +28,10 @@
         ],
         "entry": "component:angular:widget.component.ts#DocWidgetComponent",
         "framework": "angular",
-        "inputDefaults": {},
+        "inputDefaults": {
+          "count": 3,
+          "label": "Hello"
+        },
         "kind": "native",
         "name": "Default widget",
         "sourceFile": "widget.component.ts",

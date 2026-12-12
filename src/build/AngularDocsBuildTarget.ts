@@ -27,6 +27,27 @@ import {
   DocsBuildResult,
   DocsBuildTarget,
 } from "./DocsBuildTarget";
+import {
+  buildPageIndex,
+  buildSearchIndex,
+  renderStaticSite,
+  writeStaticPages,
+  prefixForRoute,
+  type StaticPageAssets,
+} from "./StaticSiteRenderer";
+import { DocsDatabase } from "../database/DocsDatabase";
+import { DocsPageService } from "../ui/DocsPageService";
+import { hydrateDocsDatabase } from "../snapshot/hydrate";
+import {
+  canonicalDocsRoute,
+  docsLayoutPayloadFile,
+  docsNavigationPayloadFile,
+  layoutPayloadScript,
+  navigationPayloadScript,
+  serializeDocsLayout,
+  serializeDocsNavigation,
+  type DocsNavigationPayload,
+} from "../runtime/layout-payload";
 
 const APP_DIRECTORY = ".docaf-angular-app";
 
@@ -227,6 +248,17 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
    * customization CSS so the generated `index.html` links the theme stylesheets.
    */
   private pluginThemeLinks: string[] = [];
+  /**
+   * Top-level output entry holding the copied Storybook catalog for the current build.
+   *
+   * Recorded by {@link AngularDocsBuildTarget.wireStorybook} as the first path segment of the
+   * relative catalog copy location, and consulted by
+   * {@link AngularDocsBuildTarget.copyDist} so its cleanup preserves that directory alongside
+   * the historical literal `storybook` entry. `undefined` when no local catalog was copied, for
+   * example when the project has no `storybook-static`, the configured prefix is remote, or the
+   * base href yields no relative copy location.
+   */
+  private storybookCatalogTopLevel?: string;
 
   constructor(options: AngularDocsBuildTargetOptions = {}) {
     this.configuration = options.configuration ?? "production";
@@ -295,6 +327,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       "__DOCAF_DOCS_SNAPSHOT__",
       this.snapshot
     );
+    await this.writePageIndexData(appDir);
     const requireFromProject = createRequire(
       path.join(context.projectRoot, "package.json")
     );
@@ -600,6 +633,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
 
     await this.bundleClassicScripts(distDir);
     await this.rewriteStaticIndex(context, distDir);
+    await this.emitStaticPages(context, distDir);
 
     const files = await this.copyDist(distDir, context.outputDirectory);
     return {
@@ -788,6 +822,7 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
   ): Promise<void> {
     const snapshot = this.snapshot;
     if (!snapshot) return;
+    this.storybookCatalogTopLevel = undefined;
     const staticDir = path.join(context.projectRoot, "storybook-static");
     let available = false;
     try {
@@ -797,19 +832,134 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
     }
     if (!available) return;
     const baseHref = context.config.output?.baseHref ?? "./";
-    const prefix = /^(\.\/|\/|[a-z]+:)/i.test(baseHref)
+    const configured = this.storybookBasePath(context.config);
+    const defaultPrefix = /^(\.\/|\/|[a-z]+:)/i.test(baseHref)
       ? `${baseHref.replace(/\/?$/, "/")}storybook`
       : "storybook";
+    const { prefix, copyRelative } = this.resolveStorybookPrefix(
+      configured,
+      defaultPrefix
+    );
+    const copyDirectory = copyRelative
+      ? path.join(outputDirectory, copyRelative)
+      : undefined;
     for (const preview of snapshot.tables.componentPreviews) {
       if (preview.kind !== "storybook" || preview.iframeUrl) continue;
       const id = preview.entry;
       if (!id) continue;
-      preview.iframeUrl = `${prefix}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`;
+      preview.iframeUrl = `${prefix.replace(
+        /\/?$/,
+        "/"
+      )}iframe.html?id=${encodeURIComponent(id)}&viewMode=story`;
     }
-    await fs.cp(staticDir, path.join(outputDirectory, "storybook"), {
-      recursive: true,
-      force: true,
-    });
+    if (copyDirectory && copyRelative) {
+      await fs.cp(staticDir, copyDirectory, {
+        recursive: true,
+        force: true,
+      });
+      this.storybookCatalogTopLevel = copyRelative.split("/")[0];
+    }
+  }
+
+  /**
+   * @description Resolves the Storybook URL prefix and the relative catalog copy location.
+   * @summary Decides the iframe URL prefix for storybook previews together with the relative
+   * directory the prebuilt catalog is copied to, keeping both consistent. An unset configured
+   * prefix keeps the historical `<baseHref>/storybook` behaviour derived from `defaultPrefix`,
+   * an `http(s)://` URL is returned verbatim as a remote prefix with no local copy, and any
+   * other value is sanitised into a safe relative path (an absolute path keeps its leading `/`
+   * in the URL prefix while the copied directory stays relative).
+   * @param {string | undefined} configured - The configured Storybook base path, or `undefined`
+   * to keep the default prefix.
+   * @param {string} defaultPrefix - The historical prefix derived from the output `baseHref`.
+   * @returns {{ prefix: string; copyRelative?: string }} The iframe URL prefix and, for local
+   * catalogs, the relative directory to copy the prebuilt Storybook into; `copyRelative` is
+   * `undefined` for remote prefixes.
+   */
+  private resolveStorybookPrefix(
+    configured: string | undefined,
+    defaultPrefix: string
+  ): { prefix: string; copyRelative?: string } {
+    if (!configured) {
+      return {
+        prefix: defaultPrefix,
+        copyRelative: this.localStorybookRelative(defaultPrefix),
+      };
+    }
+    if (/^https?:\/\//i.test(configured)) {
+      return { prefix: configured };
+    }
+    const sanitized = this.sanitizeStorybookRelative(configured);
+    if (!sanitized) {
+      return {
+        prefix: defaultPrefix,
+        copyRelative: this.localStorybookRelative(defaultPrefix),
+      };
+    }
+    return {
+      prefix: /^\//.test(configured) ? `/${sanitized}` : sanitized,
+      copyRelative: sanitized,
+    };
+  }
+
+  /**
+   * @description Maps a Storybook prefix to a safe relative catalog copy path.
+   * @summary Returns `undefined` for remote `http(s)://` prefixes, which are not copied
+   * locally, and otherwise normalises the prefix with
+   * {@link AngularDocsBuildTarget.sanitizeStorybookRelative}, returning `undefined` when the
+   * sanitised result is empty.
+   * @param {string} prefix - The Storybook URL prefix to inspect.
+   * @returns {string | undefined} The relative copy directory, or `undefined` when the prefix is
+   * remote or sanitises to an empty path.
+   */
+  private localStorybookRelative(prefix: string): string | undefined {
+    if (/^https?:\/\//i.test(prefix)) return undefined;
+    return this.sanitizeStorybookRelative(prefix) || undefined;
+  }
+
+  /**
+   * @description Normalises a Storybook prefix into a safe relative path.
+   * @summary Strips a leading `./` or `/`, drops empty and `.` segments, and clamps `..`
+   * traversal by popping the accumulated segments, so a configured prefix can never escape the
+   * output directory.
+   * @param {string} prefix - The raw Storybook prefix to normalise.
+   * @returns {string} The sanitised relative path, or an empty string when no segment survives.
+   */
+  private sanitizeStorybookRelative(prefix: string): string {
+    const segments: string[] = [];
+    const stripped = prefix.replace(/^\.?\//, "");
+    for (const segment of stripped.split("/")) {
+      if (!segment || segment === ".") continue;
+      if (segment === "..") {
+        segments.pop();
+        continue;
+      }
+      segments.push(segment);
+    }
+    return segments.join("/");
+  }
+
+  /**
+   * @description Resolves the configurable Storybook URL prefix.
+   * @summary Accepts `output.storybookBasePath` or `storybook.basePath`; the
+   * value is used verbatim as the story URL prefix (relative path, absolute
+   * path, or https URL). When unset the target keeps the historical
+   * `<baseHref>/storybook` behaviour.
+   * @param {DocsBuildContext["config"]} config - the active docs configuration.
+   * @returns {string | undefined} the configured prefix, or undefined.
+   */
+  private storybookBasePath(
+    config: DocsBuildContext["config"]
+  ): string | undefined {
+    const output = config.output as
+      | { storybookBasePath?: unknown }
+      | undefined;
+    const storybook = (config as { storybook?: { basePath?: unknown } })
+      .storybook;
+    const value = output?.storybookBasePath ?? storybook?.basePath;
+    if (typeof value !== "string") return undefined;
+    const trimmed = value.trim();
+    return trimmed.length ? trimmed : undefined;
   }
 
   private async readSnapshot(
@@ -883,6 +1033,17 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
           await fs.copyFile(candidate, path.join(publicDir, fileName));
           logo = fileName;
         }
+      }
+    }
+    if (!logo) {
+      const iconSource = path.join(
+        this.packageRoot,
+        "assets",
+        "decaf-icon.png"
+      );
+      if (existsSync(iconSource)) {
+        await fs.copyFile(iconSource, path.join(publicDir, "favicon.png"));
+        logo = "favicon.png";
       }
     }
     for (const entry of config.staticFiles ?? []) {
@@ -1132,8 +1293,9 @@ import { DocsRootComponent } from "./app/docs-root.component";
 import { appConfig } from "./app/app.config";
 
 const root = document.querySelector("docs-root");
-const skeleton = root?.querySelector(".docs-boot-skeleton");
-if (skeleton) skeleton.remove();
+root
+  ?.querySelectorAll(".docs-boot-skeleton, [data-docs-static-page]")
+  .forEach((node) => node.remove());
 
 bootstrapApplication(DocsRootComponent, appConfig).catch((error) => {
   Logging.for("decaf docs app").fatal(error);
@@ -1174,10 +1336,6 @@ import { DOCS_ANGULAR_PLUGINS } from "./plugin-registry";
 import { routes } from "./app.routes";
 import { DOCS_PREVIEWS } from "./preview-registry";
 
-function embeddedSnapshot(): any {
-  return (globalThis as any).__DOCAF_DOCS_SNAPSHOT__;
-}
-
 function translations(): Record<string, any> {
   return ((globalThis as any).__DOCAF_DOCS_I18N__ ?? {}) as Record<string, any>;
 }
@@ -1207,8 +1365,11 @@ export const appConfig: ApplicationConfig = {
     },
     {
       provide: DocsAngularRuntime,
-      useFactory: () =>
-        new DocsAngularRuntime(DOCS_PREVIEWS as any, embeddedSnapshot()),
+      useFactory: () => {
+        const runtime = new DocsAngularRuntime(DOCS_PREVIEWS as any);
+        (globalThis as any).__DOCAF_DOCS_RUNTIME__ = runtime;
+        return runtime;
+      },
     },
   ],
 };
@@ -1258,7 +1419,7 @@ export const routes: Routes = [
     <title>${escapeHtml(siteTitle)}</title>
     <base href="${escapeHtml(baseHref)}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/png" href="favicon.png" />
     <meta name="description" content="${escapeHtml(
       siteTitle
     )} documentation" />
@@ -1771,7 +1932,10 @@ export const routes: Routes = [
     );
     if (!html.includes('src="main.js"')) {
       const bootstrap = [
-        '<script src="assets/docs/snapshot.js"></script>',
+        `<script>globalThis.__DOCAF_ASSETS_BASE__ = ${JSON.stringify(baseHref)};</script>`,
+        '<script src="assets/docs/navigation.js"></script>',
+        '<script src="assets/docs/pages.js"></script>',
+        '<script src="assets/docs/search.js"></script>',
         '<script src="assets/i18n/en.js"></script>',
         '<script src="file-protocol-shim.js"></script>',
         '<script src="main.js"></script>',
@@ -1786,6 +1950,131 @@ export const routes: Routes = [
       html = html.replace(/\s*<\/head>/i, `\n    ${links}\n  </head>`);
     }
     await this.write(indexPath, html);
+  }
+
+  /**
+   * @description Emits a real, prebuilt HTML document for every generated page.
+   * @summary Resolves each page through {@link DocsPageService} against a
+   * build-time in-memory database and renders the full page (title,
+   * breadcrumbs, sections, member tables, examples, mermaid source, related
+   * links and the deterministic preview host) into `<route>/index.html`. The
+   * home page is injected into the root `index.html` as a hidden-skeleton
+   * fragment so the shipped root document also carries real content before
+   * hydration. Per-page documents load the same classic scripts, so the
+   * Angular runtime enhances them when JavaScript is available while the
+   * content remains readable without it.
+   * @param {DocsBuildContext} context - the active build context.
+   * @param {string} distDir - the built browser output directory.
+   * @returns {Promise<void>} resolves when every static page is written.
+   */
+  private async emitStaticPages(
+    context: DocsBuildContext,
+    distDir: string
+  ): Promise<void> {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    const database = new DocsDatabase();
+    await database.initialize();
+    await hydrateDocsDatabase(database, snapshot);
+    const service = new DocsPageService(database);
+    const entries = await fs.readdir(distDir);
+    const styles = entries.filter((entry) => /^styles.*\.css$/.test(entry));
+    const customization = this.customization ?? { navLinks: [], css: [] };
+    const siteTitle =
+      customization.title ||
+      snapshot.project.name ||
+      context.config.project?.name ||
+      "Documentation";
+    const repositoryUrl = await this.projectRepository(context);
+    const storybookOrigins = this.storybookOrigins(context.config);
+    const runtimeConfig = {
+      logo: customization.logo ?? null,
+      title: siteTitle,
+      navLinks: customization.navLinks ?? [],
+      ...(customization.slogan ? { slogan: customization.slogan } : {}),
+      ...(storybookOrigins.length ? { storybookOrigins } : {}),
+      version: snapshot.project.version,
+      buildId: snapshot.build.id,
+      sourceRevision: snapshot.build.sourceRevision,
+      ...(repositoryUrl ? { repositoryUrl } : {}),
+    };
+    const assetsFor = (route: string): StaticPageAssets => {
+      const prefix = prefixForRoute(route);
+      return {
+      prefix,
+      styles,
+      favicon: "favicon.png",
+      i18nScript: "assets/i18n/en.js",
+      shimScript: "file-protocol-shim.js",
+      mainScript: "main.js",
+      pagesScript: "assets/docs/pages.js",
+      searchScript: "assets/docs/search.js",
+      navigationScript: "assets/docs/navigation.js",
+      title: siteTitle,
+      logo: customization.logo,
+      navLinks: customization.navLinks ?? [],
+      version: snapshot.project.version,
+      slogan: customization.slogan,
+      buildId: snapshot.build.id,
+      sourceRevision: snapshot.build.sourceRevision,
+      repositoryUrl,
+      trackingCode: customization.trackingCode,
+      config: {
+        ...runtimeConfig,
+        logo: customization.logo ? `${prefix}${customization.logo}` : null,
+      },
+      };
+    };
+    const navigationUidByRoute = new Map<string, string>();
+    for (const page of snapshot.tables.pages)
+      navigationUidByRoute.set(
+        canonicalDocsRoute(page.route),
+        page.navigationUid ?? "navigation:main"
+      );
+    const navigations: Record<string, DocsNavigationPayload> = {};
+    const { pages, home, payloads } = await renderStaticSite(
+      service,
+      snapshot,
+      assetsFor,
+      customization.css ?? [],
+      (route, layout) => {
+        const navigationUid =
+          navigationUidByRoute.get(canonicalDocsRoute(route)) ??
+          "navigation:main";
+        if (!navigations[navigationUid])
+          navigations[navigationUid] = serializeDocsNavigation(layout);
+        return serializeDocsLayout(layout, {
+          route,
+          prefix: prefixForRoute(route),
+          stripSearch: true,
+          stripNavigation: true,
+          navigationUid,
+          buildId: snapshot.build.id,
+        });
+      }
+    );
+    await this.writeLayoutPayloads(distDir, payloads);
+    await this.write(
+      path.join(distDir, docsNavigationPayloadFile()),
+      navigationPayloadScript(navigations)
+    );
+    await writeStaticPages(
+      distDir,
+      pages.filter((page) => page.route !== "/")
+    );
+    if (home) {
+      const indexPath = path.join(distDir, "index.html");
+      if (existsSync(indexPath)) {
+        let html = await fs.readFile(indexPath, "utf8");
+        if (/<docs-root[^>]*>[\s\S]*?<\/docs-root>/i.test(html)) {
+          html = html.replace(
+            /<docs-root[^>]*>[\s\S]*?<\/docs-root>/i,
+            `<docs-root><div class="docs-boot-skeleton" hidden></div>${home}</docs-root>`
+          );
+          await this.write(indexPath, html);
+        }
+      }
+    }
   }
 
   private fileProtocolShim(): string {
@@ -1850,6 +2139,54 @@ export const routes: Routes = [
     );
   }
 
+  /**
+   * @description Emits the compact page-index and search payloads.
+   * @summary Writes `assets/docs/pages.js` (page links + metadata only) and
+   * `assets/docs/search.js` (the separate search index) for the static site and
+   * the bulk-hydrating runtime. Neither payload contains the full doclet/table
+   * snapshot.
+   * @param {string} appDir - Root of the scaffolded Angular application.
+   * @returns {Promise<void>} resolves when both payloads are written.
+   */
+  private async writePageIndexData(appDir: string): Promise<void> {
+    const snapshot = this.snapshot;
+    if (!snapshot) return;
+    const docsAssets = path.join(appDir, "public", "assets", "docs");
+    await this.writeDataScript(
+      path.join(docsAssets, "pages.js"),
+      "__DOCAF_PAGES_INDEX__",
+      buildPageIndex(snapshot)
+    );
+    await this.writeDataScript(
+      path.join(docsAssets, "search.js"),
+      "__DOCAF_SEARCH_INDEX__",
+      buildSearchIndex(snapshot)
+    );
+  }
+
+  /**
+   * @description Writes the compact per-route layout payload scripts.
+   * @summary Emits one `assets/docs/layouts/<key>.js` classic data script per
+   * non-empty payload so the runtime can resolve a route's layout with a script
+   * tag instead of a network fetch.
+   * @param {string} distDir - the built browser output directory.
+   * @param {Array<{ route: string; payload: unknown }>} payloads - per-route payloads.
+   * @returns {Promise<void>} resolves when every payload script is written.
+   */
+  private async writeLayoutPayloads(
+    distDir: string,
+    payloads: Array<{ route: string; payload: unknown }>
+  ): Promise<void> {
+    for (const { route, payload } of payloads) {
+      if (!payload) continue;
+      const file = path.join(distDir, docsLayoutPayloadFile(route));
+      await this.write(
+        file,
+        layoutPayloadScript(payload as Parameters<typeof layoutPayloadScript>[0])
+      );
+    }
+  }
+
   private async copyDist(
     distDir: string,
     outputDirectory: string
@@ -1864,8 +2201,14 @@ export const routes: Routes = [
       ]);
     }
     await fs.mkdir(outputDirectory, { recursive: true });
+    const storybookTopLevel = this.storybookCatalogTopLevel;
     for (const entry of await fs.readdir(outputDirectory)) {
-      if (entry === APP_DIRECTORY || entry === "storybook") continue;
+      if (
+        entry === APP_DIRECTORY ||
+        entry === "storybook" ||
+        entry === storybookTopLevel
+      )
+        continue;
       await fs.rm(path.join(outputDirectory, entry), {
         recursive: true,
         force: true,

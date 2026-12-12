@@ -120,7 +120,8 @@ if [ "${MOUNT_MODE}" = "volume" ]; then
 fi
 
 [ -f "${OUTPUT_DIR}/docs/index.html" ] || fail "docs/index.html was not generated in the output mount"
-[ -f "${OUTPUT_DIR}/docs/assets/docs/snapshot.json" ] || fail "docs/assets/docs/snapshot.json was not generated in the output mount"
+[ -f "${OUTPUT_DIR}/docs/assets/docs/snapshot.js" ] || fail "docs/assets/docs/snapshot.js was not generated in the output mount"
+[ -f "${OUTPUT_DIR}/docs/assets/docs/pages.js" ] || fail "docs/assets/docs/pages.js was not generated in the output mount"
 [ -d "${OUTPUT_DIR}/docs/assets/i18n" ] || fail "docs/assets/i18n was not generated in the output mount"
 
 FILE_COUNT="$(find "${OUTPUT_DIR}/docs" -type f | wc -l | tr -d ' ')"

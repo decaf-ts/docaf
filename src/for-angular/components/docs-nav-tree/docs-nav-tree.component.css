@@ -25,6 +25,17 @@
   background: var(--docs-surface, #f6f7f9);
   color: var(--docs-accent, #2f6feb);
 }
+.docs-nav-item a.docs-nav-active,
+.docs-nav-item a[aria-current="page"] {
+  background: var(--docs-accent-soft, #e8f0fe);
+  color: var(--docs-accent-strong, #1f4fb0);
+  font-weight: 600;
+}
+.docs-nav-item a.docs-nav-active:hover,
+.docs-nav-item a.docs-nav-active:focus-visible {
+  background: var(--docs-accent-soft, #e8f0fe);
+  color: var(--docs-accent-strong, #1f4fb0);
+}
 .docs-nav-group {
   display: block;
   margin-top: 0.65rem;

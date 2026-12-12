@@ -286,12 +286,18 @@ async function main(): Promise<void> {
     assert.doesNotMatch(html, /type\s*=\s*["']module["']/i);
     for (const script of [
       'src="main.js"',
-      'src="assets/docs/snapshot.js"',
+      'src="assets/docs/navigation.js"',
+      'src="assets/docs/pages.js"',
+      'src="assets/docs/search.js"',
       'src="assets/i18n/en.js"',
       'src="file-protocol-shim.js"',
     ]) {
       assert.ok(html.includes(script), `index.html is missing ${script}`);
     }
+    assert.ok(
+      !html.includes('src="assets/docs/snapshot.js"'),
+      "index.html still references assets/docs/snapshot.js"
+    );
     assert.ok(
       html.includes(`<link rel="stylesheet" href="${THEME_TARGET}">`),
       "index.html is missing the scaffolded plugin theme stylesheet link"

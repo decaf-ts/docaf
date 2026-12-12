@@ -301,11 +301,41 @@ async function openDocsDrawer(
 }
 
 async function closeDocsDrawer(page: any): Promise<void> {
-  const open = page.locator(".docs-body-layout.docs-sidebar-open").first();
-  if ((await open.count()) === 0) return;
+  const openSelector = ".docs-body-layout.docs-sidebar-open";
+  if ((await page.locator(openSelector).count()) === 0) return;
+  // Escape dismisses the drawer when focus sits on a navigation link. When the
+  // drawer focused the search box instead (home/deep links with no active nav
+  // item) the search field consumes Escape to clear its term, so fall back to
+  // the drawer's documented close affordance (the scrim). Either path closes
+  // the drawer; this helper only restores page-content access, it is not
+  // asserting a specific dismissal gesture.
   await page.keyboard.press("Escape");
+  // Escape closes asynchronously through Angular change detection, so a
+  // count() taken immediately after can still observe the stale open node and
+  // then race the scrim as it detaches (element detached mid-click -> 30s
+  // timeout). Give the Escape-driven close a bounded chance to land first and
+  // only fall back to the scrim when the drawer is genuinely still open.
+  const closedByEscape = await page
+    .locator(openSelector)
+    .first()
+    .waitFor({ state: "detached", timeout: 2000 })
+    .then(() => true)
+    .catch(() => false);
+  if (closedByEscape) return;
+  // Re-query: on the search-box path Escape was consumed, so the drawer is
+  // still open and its scrim is attached. Guard the click against a scrim that
+  // detaches concurrently (another close path winning the race): if the drawer
+  // is gone after a failed click, the dismissal still succeeded.
+  if ((await page.locator(openSelector).count()) === 0) return;
+  const scrim = page.locator(".docs-drawer-scrim").first();
+  try {
+    await scrim.click({ timeout: 5000 });
+  } catch (error) {
+    if ((await page.locator(openSelector).count()) > 0) throw error;
+    return;
+  }
   await page
-    .locator(".docs-body-layout.docs-sidebar-open")
+    .locator(openSelector)
     .first()
     .waitFor({ state: "detached", timeout: 5000 });
 }
@@ -654,7 +684,11 @@ async function main(): Promise<void> {
         level: 1,
       });
       await heading.waitFor({ state: "visible" });
-      const methods = page.getByRole("heading", { name: "Methods", exact: true });
+      // Section headings embed a "#" anchor link whose aria-label is
+      // "Link to <title>", so the accessible name starts with the title but is
+      // not exactly it. Match the leading title while still requiring the
+      // reader-facing section heading to be present.
+      const methods = page.getByRole("heading", { name: /^Methods\b/ });
       await methods.waitFor({ state: "visible", timeout: 5000 });
       return {
         heading: await heading.textContent(),
@@ -707,10 +741,10 @@ async function main(): Promise<void> {
         "theming route rendered the unavailable state"
       );
       const entry = await page.evaluate(() => {
-        const snapshot = (globalThis as Record<string, any>)
-          .__DOCAF_DOCS_SNAPSHOT__;
+        const index = (globalThis as Record<string, any>)
+          .__DOCAF_SEARCH_INDEX__;
         return (
-          (snapshot?.tables?.search ?? []).find(
+          (Array.isArray(index) ? index : []).find(
             (row: any) => row.uid === "search:theming"
           ) ?? null
         );
@@ -760,7 +794,9 @@ async function main(): Promise<void> {
       });
       assert.ok(state.rendered && state.svg, `mermaid did not render: ${JSON.stringify(state)}`);
       assert.equal(state.role, "img");
-      assert.equal(state.label, "Mermaid diagram");
+      // The directive derives the label from the diagram head; a `graph TD`
+      // fence is announced as a "Flowchart".
+      assert.equal(state.label, "Flowchart");
       assert.ok(
         String(state.source).includes("graph TD"),
         `mermaid source was not preserved: ${JSON.stringify(state)}`
@@ -793,22 +829,28 @@ async function main(): Promise<void> {
         waitUntil: "networkidle",
       });
       const heading = page.getByRole("heading", {
-        name: "Diagrams",
-        exact: true,
+        name: /^Diagrams\b/,
       });
       await heading.waitFor({ state: "visible", timeout: 15000 });
       const diagram = page
         .locator(".docs-section#section-diagrams .docs-mermaid svg")
         .first();
       await diagram.waitFor({ state: "visible", timeout: 15000 });
-      const state = await page.evaluate(() => ({
-        heading: document.querySelector("#section-diagrams h2")?.textContent ?? null,
-        memberHeading:
-          document.querySelector("#section-diagrams h3")?.textContent ?? null,
-        svg: Boolean(
-          document.querySelector("#section-diagrams .docs-mermaid svg")
-        ),
-      }));
+      const state = await page.evaluate(() => {
+        const sectionHeading = document.querySelector("#section-diagrams h2");
+        // Strip the trailing "#" heading-anchor link text so the assertion
+        // still checks the reader-visible section title.
+        const headingText =
+          sectionHeading?.textContent?.trim().replace(/#$/, "").trim() ?? null;
+        return {
+          heading: headingText,
+          memberHeading:
+            document.querySelector("#section-diagrams h3")?.textContent ?? null,
+          svg: Boolean(
+            document.querySelector("#section-diagrams .docs-mermaid svg")
+          ),
+        };
+      });
       assert.equal(state.heading, "Diagrams");
       assert.equal(state.memberHeading, "layoutFor");
       assert.equal(state.svg, true);
@@ -1136,11 +1178,15 @@ async function main(): Promise<void> {
       };
     });
 
-    await test("browser reload rehydrates RamAdapter from the snapshot", async (page) => {
-      const snapshotStatuses: number[] = [];
-      page.on("response", (response: any) => {
-        if (response.url().includes("assets/docs/snapshot.json"))
-          snapshotStatuses.push(response.status());
+    await test("browser reload rehydrates the page index and renders from a layout payload", async (page) => {
+      const snapshotJsonRequests: string[] = [];
+      const layoutRequests: string[] = [];
+      page.on("request", (request: any) => {
+        const url = request.url();
+        if (url.includes("assets/docs/snapshot.json"))
+          snapshotJsonRequests.push(url);
+        if (/assets\/docs\/layouts\/[^/]+\.js/.test(url))
+          layoutRequests.push(url);
       });
       await page.goto(`${built!.baseUrl}${CLASS_ROUTE}`, {
         waitUntil: "networkidle",
@@ -1151,16 +1197,30 @@ async function main(): Promise<void> {
         level: 1,
       });
       await heading.waitFor({ state: "visible" });
-      assert.ok(
-        snapshotStatuses.length > 0,
-        "the reload did not request assets/docs/snapshot.json"
+      assert.deepEqual(
+        snapshotJsonRequests,
+        [],
+        `reload requested assets/docs/snapshot.json: ${snapshotJsonRequests.join(", ")}`
       );
       assert.ok(
-        snapshotStatuses.every((status) => status === 200),
-        `snapshot requests failed: ${snapshotStatuses.join(", ")}`
+        layoutRequests.length > 0,
+        "reload did not fetch a per-page layout payload"
+      );
+      const pageIndex = await page.evaluate(() => {
+        const index = (globalThis as Record<string, any>).__DOCAF_PAGES_INDEX__;
+        return Array.isArray(index) ? index.length : 0;
+      });
+      assert.ok(
+        pageIndex > 0,
+        "reload did not hydrate __DOCAF_PAGES_INDEX__"
       );
       assert.equal(await page.locator(".docs-page-error").count(), 0);
-      return { snapshotStatuses, heading: await heading.textContent() };
+      return {
+        snapshotJsonRequests,
+        layoutRequests,
+        pageIndex,
+        heading: await heading.textContent(),
+      };
     });
 
     await test("file-mode output is a classic non-module bundle", async () => {
@@ -1179,7 +1239,10 @@ async function main(): Promise<void> {
         `file-mode index.html is missing <base href="./">: ${html.slice(0, 500)}`
       );
       const scripts = [
-        'src="assets/docs/snapshot.js"',
+        'globalThis.__DOCAF_ASSETS_BASE__ = "./"',
+        'src="assets/docs/navigation.js"',
+        'src="assets/docs/pages.js"',
+        'src="assets/docs/search.js"',
         'src="assets/i18n/en.js"',
         'src="file-protocol-shim.js"',
         'src="main.js"',
@@ -1243,9 +1306,11 @@ async function main(): Promise<void> {
         heading: document.querySelector("h1")?.textContent ?? null,
         pageError:
           document.querySelector(".docs-page-error")?.textContent ?? null,
-        snapshotLoaded: Boolean(
-          (globalThis as Record<string, unknown>).__DOCAF_DOCS_SNAPSHOT__
-        ),
+        pageIndexLoaded:
+          Array.isArray(
+            (globalThis as Record<string, any>).__DOCAF_PAGES_INDEX__
+          ) &&
+          (globalThis as Record<string, any>).__DOCAF_PAGES_INDEX__.length > 0,
         i18nLoaded: Boolean(
           (globalThis as Record<string, unknown>).__DOCAF_DOCS_I18N__
         ),
@@ -1254,7 +1319,7 @@ async function main(): Promise<void> {
       assert.equal(initial.hash, "#/docs/classes/RamAdapter");
       assert.equal(initial.heading, "RamAdapter");
       assert.equal(initial.pageError, null);
-      assert.equal(initial.snapshotLoaded, true);
+      assert.equal(initial.pageIndexLoaded, true);
       assert.equal(initial.i18nLoaded, true);
 
       await page
@@ -1505,7 +1570,8 @@ async function main(): Promise<void> {
           error: component.error ?? null,
           hasComponent: component.hasComponent,
           fallback:
-            document.querySelector(".docs-preview-fallback")?.textContent ?? null,
+            document.querySelector(".docs-preview-unavailable")?.textContent ??
+            null,
           heading: document.querySelector("h1")?.textContent ?? null,
           sections: document.querySelectorAll(".docs-section").length,
         };
@@ -1514,7 +1580,7 @@ async function main(): Promise<void> {
       assert.equal(outcome.error, null, "unknown preview raised an error");
       assert.equal(outcome.hasComponent, false);
       assert.ok(
-        (outcome.fallback ?? "").includes("No executable preview registered"),
+        (outcome.fallback ?? "").includes("Preview not available"),
         `fallback message missing: ${outcome.fallback}`
       );
       assert.equal(outcome.heading, "DocWidgetComponent");
@@ -1613,6 +1679,7 @@ async function main(): Promise<void> {
       await page.goto(`${nativeBuilt!.baseUrl}${COMPONENT_ROUTE}`, {
         waitUntil: "networkidle",
       });
+      await page.locator(".docs-preview").first().waitFor({ state: "visible" });
       const marker = page.locator(".native-widget-marker").first();
       await marker.waitFor({ state: "visible" });
       const stage = page.locator(".docs-preview-stage").first();
@@ -1715,7 +1782,7 @@ async function main(): Promise<void> {
       await missing.waitFor({ state: "visible", timeout: 5000 });
       const text = (await missing.innerText()).trim();
       assert.ok(
-        text.includes("Storybook URL is not configured"),
+        text.includes("This story is not available in this build"),
         `unconfigured storybook message missing: ${JSON.stringify(text)}`
       );
       assert.equal(

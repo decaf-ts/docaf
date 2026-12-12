@@ -255,7 +255,7 @@ index. Link a doclet to one with `@tutorial getting-started`.
 
 ```bash
 npm run lint          # catches malformed comments through the TypeScript parser
-npm run docs          # regenerate README and the API site via the direct docaf binary
+npm run docs          # regenerate README, build Storybook, and build the API site via docaf
 npm run docs:decaf    # the same self-hosted build through `decaf docs build`
 npm run test:parity   # required when changing the type converter or JSDoc handling
 ```

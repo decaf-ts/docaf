@@ -294,6 +294,7 @@ async function main(): Promise<void> {
     options: {
       allowConsoleErrors?: RegExp[];
       viewport?: { width: number; height: number };
+      javaScriptEnabled?: boolean;
     } = {}
   ): Promise<void> => {
     if (
@@ -304,6 +305,9 @@ async function main(): Promise<void> {
     }
     const context = await browser.newContext({
       viewport: options.viewport ?? DESKTOP,
+      ...(options.javaScriptEnabled === undefined
+        ? {}
+        : { javaScriptEnabled: options.javaScriptEnabled }),
     });
     const page = await context.newPage();
     const errors = collector(page);
@@ -421,6 +425,9 @@ async function main(): Promise<void> {
       await option.waitFor({ state: "visible", timeout: 5000 });
       await page.keyboard.press("Enter");
       await page.waitForURL(/#\/theming$/, { timeout: 10000 });
+      await page
+        .getByRole("heading", { name: "Theming", level: 1 })
+        .waitFor({ state: "visible", timeout: 15000 });
       await waitForPage(page);
       const heading = await headingText(page);
       assert.equal(heading, "Theming", `search result resolved to "${heading}"`);
@@ -791,6 +798,108 @@ async function main(): Promise<void> {
       allowConsoleErrors: [/storybook\//, /CORS policy/, /ERR_FAILED/],
     });
 
+    await test("live @component previews mount BodyLayout and Brand with their own selector and a sandboxed story", async (page) => {
+      const cases = [
+        {
+          route: "/docs/components/DocsBodyLayoutComponent",
+          selector: "docs-body-layout",
+        },
+        {
+          route: "/docs/components/DocsBrandComponent",
+          selector: "docs-brand",
+        },
+      ];
+      const observed: Record<string, unknown>[] = [];
+      for (const entry of cases) {
+        await page.goto("about:blank");
+        await page.goto(routeUrl(baseUrl, entry.route), {
+          waitUntil: "networkidle",
+        });
+        await waitForPage(page);
+        const preview = page.locator(".docs-preview").first();
+        await preview.waitFor({ state: "visible", timeout: 15000 });
+        await preview
+          .locator(".docs-preview-host")
+          .first()
+          .waitFor({ state: "attached", timeout: 10000 });
+        await page.waitForFunction(
+          () => {
+            const host = document.querySelector(".docs-preview-host");
+            return Boolean(host && host.childElementCount > 0);
+          },
+          undefined,
+          { timeout: 15000 }
+        );
+
+        const host = preview.locator(".docs-preview-host").first();
+        const mounted = await host.evaluate((element) => ({
+          count: element.childElementCount,
+          tag: element.firstElementChild?.tagName.toLowerCase() ?? null,
+        }));
+        const unavailable = await preview
+          .locator(".docs-preview-unavailable")
+          .count();
+        const errors = await preview.locator(".docs-preview-error").count();
+
+        assert.ok(
+          mounted.count > 0,
+          `${entry.route}: preview host mounted no child`
+        );
+        assert.equal(
+          unavailable,
+          0,
+          `${entry.route}: live preview fell back to the unavailable card`
+        );
+        assert.equal(
+          errors,
+          0,
+          `${entry.route}: live preview rendered an error card`
+        );
+        assert.equal(
+          mounted.tag,
+          entry.selector,
+          `${entry.route}: preview did not mount ${entry.selector}`
+        );
+
+        const storyFrame = page.locator(".docs-storybook iframe").first();
+        await storyFrame.waitFor({ state: "attached", timeout: 15000 });
+        const sandbox = (await storyFrame.getAttribute("sandbox")) ?? "";
+        const sandboxTokens = sandbox.split(/\s+/).filter(Boolean);
+        assert.ok(
+          sandboxTokens.includes("allow-scripts"),
+          `${entry.route}: story iframe sandbox does not allow scripts: ${JSON.stringify(
+            sandbox
+          )}`
+        );
+        assert.ok(
+          !sandboxTokens.includes("allow-same-origin"),
+          `${entry.route}: story iframe sandbox grants allow-same-origin: ${JSON.stringify(
+            sandbox
+          )}`
+        );
+        const storySrc = await storyFrame.getAttribute("src");
+        assert.ok(storySrc, `${entry.route}: story iframe has no src`);
+        assert.equal(
+          new URL(storySrc!, page.url()).origin,
+          new URL(baseUrl!).origin,
+          `${entry.route}: story iframe is not same-origin`
+        );
+
+        observed.push({
+          route: entry.route,
+          selector: entry.selector,
+          mounted,
+          sandbox,
+          storySrc,
+        });
+      }
+      return { cases: observed };
+    }, {
+      // The same pages also render the sandboxed @story iframe, whose asset
+      // loads are outside this criterion and tracked by the story tests.
+      allowConsoleErrors: [/storybook\//, /CORS policy/, /ERR_FAILED/],
+    });
+
     // 5. Mobile Mermaid -----------------------------------------------------
     await test("Mermaid at 390px keeps labels readable or scrollable, exposes a text fallback and a specific aria-label", async (page) => {
       await page.setViewportSize(MOBILE);
@@ -990,16 +1099,26 @@ async function main(): Promise<void> {
     });
 
     // 7. Boot ---------------------------------------------------------------
-    await test("boot ships the skeleton and fetches only snapshot.js, never snapshot.json", async (page) => {
+    await test("boot ships the skeleton, page index and per-page layouts, never snapshot.js", async (page) => {
       const htmlResponse = await page.request.get(`${baseUrl}/`);
       const html = await htmlResponse.text();
       assert.ok(
         html.includes("docs-boot-skeleton"),
         "served index.html has no .docs-boot-skeleton"
       );
+      for (const script of [
+        "assets/docs/pages.js",
+        "assets/docs/search.js",
+        "assets/docs/navigation.js",
+      ]) {
+        assert.ok(
+          html.includes(script),
+          `served index.html does not load ${script}`
+        );
+      }
       assert.ok(
-        html.includes("assets/docs/snapshot.js"),
-        "served index.html does not load assets/docs/snapshot.js"
+        !html.includes("assets/docs/snapshot.js"),
+        "served index.html still references assets/docs/snapshot.js"
       );
       assert.ok(
         !html.includes("snapshot.json"),
@@ -1009,18 +1128,86 @@ async function main(): Promise<void> {
       page.on("request", (request: any) => requests.push(request.url()));
       await page.goto(baseUrl, { waitUntil: "networkidle" });
       await waitForPage(page);
-      const snapshotJson = requests.filter((url) =>
-        url.includes("snapshot.json")
+      const snapshotRequests = requests.filter((url) =>
+        url.includes("assets/docs/snapshot.js")
       );
       assert.deepEqual(
-        snapshotJson,
+        snapshotRequests,
         [],
-        `runtime still fetched snapshot.json: ${snapshotJson.join(", ")}`
+        `runtime still fetched assets/docs/snapshot.js: ${snapshotRequests.join(", ")}`
+      );
+      assert.deepEqual(
+        requests.filter((url) => url.includes("snapshot.json")),
+        [],
+        "runtime still fetched snapshot.json"
       );
       assert.ok(
-        requests.some((url) => url.includes("assets/docs/snapshot.js")),
-        "runtime never fetched assets/docs/snapshot.js"
+        requests.some((url) => url.includes("assets/docs/pages.js")),
+        "runtime never fetched assets/docs/pages.js"
       );
+      const layoutRequests = requests.filter((url) =>
+        /assets\/docs\/layouts\/[^/]+\.js/.test(url)
+      );
+      assert.ok(
+        layoutRequests.length > 0,
+        "runtime never fetched a per-page layout payload"
+      );
+      const globals = await page.evaluate(() => ({
+        pageIndex: Array.isArray(
+          (globalThis as Record<string, any>).__DOCAF_PAGES_INDEX__
+        )
+          ? (globalThis as Record<string, any>).__DOCAF_PAGES_INDEX__.length
+          : 0,
+        snapshot: Boolean(
+          (globalThis as Record<string, any>).__DOCAF_DOCS_SNAPSHOT__
+        ),
+      }));
+      assert.ok(
+        globals.pageIndex > 0,
+        "__DOCAF_PAGES_INDEX__ was not hydrated on the default path"
+      );
+      assert.equal(
+        globals.snapshot,
+        false,
+        "__DOCAF_DOCS_SNAPSHOT__ is still hydrated on the default path"
+      );
+      await page.waitForFunction(
+        () =>
+          Boolean((globalThis as Record<string, any>).__DOCAF_DOCS_RUNTIME__),
+        undefined,
+        { timeout: 10000 }
+      );
+      const store = await page.evaluate(async () => {
+        const runtime = (globalThis as Record<string, any>)
+          .__DOCAF_DOCS_RUNTIME__;
+        const database = runtime.pageService.store;
+        const count = async (repository: any) =>
+          (await repository.select().execute()).length;
+        return {
+          pageIndex: await count(database.pageIndex),
+          doclets: await count(database.doclets),
+          pages: await count(database.pages),
+          sections: await count(database.sections),
+          navigation: await count(database.navigation),
+          search: await count(database.search),
+          components: await count(database.components),
+        };
+      });
+      assert.ok(store.pageIndex > 0, "runtime page-index store is empty");
+      for (const table of [
+        "doclets",
+        "pages",
+        "sections",
+        "navigation",
+        "search",
+        "components",
+      ] as const) {
+        assert.equal(
+          store[table],
+          0,
+          `runtime ${table} table is not empty: ${store[table]}`
+        );
+      }
       const skeleton = await page.evaluate(() => {
         const element = document.querySelector(".docs-boot-skeleton");
         if (!element) return { present: false, hidden: true };
@@ -1035,8 +1222,160 @@ async function main(): Promise<void> {
         !skeleton.present || skeleton.hidden,
         "boot skeleton is still visible after the app rendered"
       );
-      return { requests: requests.length, snapshotJson, skeleton };
+      return {
+        requests: requests.length,
+        layoutRequests: layoutRequests.length,
+        globals,
+        store,
+        skeleton,
+      };
     });
+
+    // 7a. Client-side navigation -------------------------------------------
+    await test("client-side navigation renders a new route from a fresh layout payload without snapshot.js", async (page) => {
+      const requests: string[] = [];
+      page.on("request", (request: any) => requests.push(request.url()));
+      await page.goto(baseUrl, { waitUntil: "networkidle" });
+      await waitForPage(page);
+      const layoutRequestCount = () =>
+        requests.filter((url) => /assets\/docs\/layouts\/[^/]+\.js/.test(url))
+          .length;
+      const before = layoutRequestCount();
+
+      const link = page.locator('.docs-nav a[href*="docs/"]').first();
+      await link.waitFor({ state: "visible", timeout: 10000 });
+      const href = await link.getAttribute("href");
+      assert.ok(href, "selected navigation link has no href");
+      const label = (await link.innerText()).trim();
+      await link.click();
+      await page.waitForFunction(
+        (expected) => location.hash === expected,
+        href,
+        { timeout: 15000 }
+      );
+      await waitForPage(page);
+      const heading = await headingText(page);
+      assert.ok(heading.length > 0, "navigated page rendered no heading");
+      assert.ok(
+        layoutRequestCount() > before,
+        "client navigation did not fetch a new per-page layout payload"
+      );
+      assert.deepEqual(
+        requests.filter((url) => url.includes("assets/docs/snapshot.js")),
+        [],
+        "client navigation requested assets/docs/snapshot.js"
+      );
+      return {
+        href,
+        label,
+        heading,
+        layoutRequests: layoutRequestCount() - before,
+      };
+    });
+
+    // 7b. Static per-page HTML ---------------------------------------------
+    await test(
+      "static pages: per-page HTML carries content, favicon, preview host and lean page index without JS",
+      async (page) => {
+        await page.goto(
+          `${baseUrl}/docs/classes/DocsPageService/index.html`,
+          { waitUntil: "networkidle" }
+        );
+        const heading = await page.locator("h1").first().innerText();
+        assert.match(heading, /DocsPageService/);
+        const sections = await page.locator(".docs-section").count();
+        assert.ok(sections > 0, "static class page has no rendered sections");
+        const members = await page.locator(".docs-member").count();
+        assert.ok(members > 0, "static class page has no rendered member rows");
+        const mermaid = await page.locator("pre.docs-mermaid").count();
+        assert.ok(mermaid > 0, "static class page lost its mermaid source");
+        assert.ok(
+          (await page.locator("[data-docs-static-page]").count()) > 0,
+          "static page marker missing"
+        );
+        await page.goto(
+          `${baseUrl}/docs/components/DocsBodyLayoutComponent/index.html`,
+          { waitUntil: "networkidle" }
+        );
+        const host = page.locator(".docs-preview-host").first();
+        await host.waitFor({ state: "attached" });
+        assert.equal(
+          await host.getAttribute("data-preview-route"),
+          COMPONENT_ROUTE
+        );
+        assert.ok(
+          (await host.getAttribute("data-preview-key"))?.length,
+          "preview host carries no preview key"
+        );
+        const iframe = page.locator(".docs-storybook iframe").first();
+        const iframeSrc = await iframe.getAttribute("src");
+        assert.ok(
+          iframeSrc && /storybook\/iframe\.html/.test(iframeSrc),
+          `storybook iframe src is not site-relative: ${iframeSrc}`
+        );
+        const favicon = await page.request.get(`${baseUrl}/favicon.png`);
+        assert.equal(favicon.ok(), true, "favicon.png was not emitted");
+        const faviconLink = await page
+          .locator('link[rel="icon"]')
+          .first()
+          .getAttribute("href");
+        assert.ok(
+          faviconLink && !faviconLink.startsWith("data:"),
+          "favicon is still the blank data: URL"
+        );
+        const pageHtml = await (
+          await page.request.get(
+            `${baseUrl}/docs/classes/DocsPageService/index.html`
+          )
+        ).text();
+        for (const script of [
+          "assets/docs/navigation.js",
+          "assets/docs/pages.js",
+          "assets/docs/search.js",
+        ]) {
+          assert.ok(
+            pageHtml.includes(script),
+            `generated page HTML does not reference ${script}`
+          );
+        }
+        assert.ok(
+          !pageHtml.includes("assets/docs/snapshot.js"),
+          "generated page HTML still references assets/docs/snapshot.js"
+        );
+        const pagesScript = await (
+          await page.request.get(`${baseUrl}/assets/docs/pages.js`)
+        ).text();
+        const snapshotScript = await (
+          await page.request.get(`${baseUrl}/assets/docs/snapshot.js`)
+        ).text();
+        assert.ok(
+          pagesScript.includes("__DOCAF_PAGES_INDEX__"),
+          "page index payload missing"
+        );
+        assert.ok(
+          pagesScript.length < snapshotScript.length / 5,
+          "page index is not meaningfully leaner than the snapshot"
+        );
+        const searchScript = await (
+          await page.request.get(`${baseUrl}/assets/docs/search.js`)
+        ).text();
+        assert.ok(
+          searchScript.includes("__DOCAF_SEARCH_INDEX__"),
+          "separate search index payload missing"
+        );
+        return {
+          sections,
+          members,
+          mermaid,
+          previewKey: await host.getAttribute("data-preview-key"),
+          iframeSrc,
+          pagesBytes: pagesScript.length,
+          snapshotBytes: snapshotScript.length,
+          searchBytes: searchScript.length,
+        };
+      },
+      { javaScriptEnabled: false }
+    );
 
     // 8. Mobile drawer ------------------------------------------------------
     await test("mobile drawer is a modal dialog with focus trap, scroll lock, Escape/backdrop close and focus restore", async (page) => {
@@ -1183,6 +1522,229 @@ async function main(): Promise<void> {
       return { trap, locked, restored, unlocked };
     });
 
+    // 8b. Sidebar location persistence -------------------------------------
+    await test("sidebar location keeps one active item, expansion and scroll across navigation, back and the mobile drawer", async (page) => {
+      const BRAND_ROUTE = "/docs/components/DocsBrandComponent";
+      const readSidebar = async (): Promise<{
+        missing: boolean;
+        scrollTop: number;
+        activeCount: number;
+        activeText: string | null;
+        activeInBox: boolean;
+        expanded: string[];
+      }> =>
+        page.evaluate(() => {
+          const sidebar = document.querySelector(".docs-sidebar");
+          if (!sidebar) {
+            return {
+              missing: true,
+              scrollTop: 0,
+              activeCount: 0,
+              activeText: null,
+              activeInBox: false,
+              expanded: [],
+            };
+          }
+          const pathOf = (item: Element): string => {
+            const parts: string[] = [];
+            let current: Element | null = item;
+            while (current && current !== sidebar) {
+              if (current.classList.contains("docs-nav-item")) {
+                const label = (
+                  current.querySelector(
+                    ":scope > .docs-nav-row > .docs-nav-toggle, :scope > .docs-nav-row > a, :scope > a"
+                  )?.textContent ?? ""
+                )
+                  .replace(/[▾▸]/g, "")
+                  .trim();
+                parts.unshift(label);
+              }
+              current = current.parentElement;
+            }
+            return parts.join(" > ");
+          };
+          const expanded = Array.from(
+            sidebar.querySelectorAll('.docs-nav-item[aria-expanded="true"]')
+          )
+            .map((item) => pathOf(item))
+            .sort();
+          const active = Array.from(
+            sidebar.querySelectorAll('a[aria-current="page"]')
+          );
+          const box = sidebar.getBoundingClientRect();
+          const rect = active[0]?.getBoundingClientRect();
+          return {
+            missing: false,
+            scrollTop: sidebar.scrollTop,
+            activeCount: active.length,
+            activeText: active[0]?.textContent?.trim() ?? null,
+            activeInBox: rect
+              ? rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1
+              : false,
+            expanded,
+          };
+        });
+
+      await page.goto(routeUrl(baseUrl, BRAND_ROUTE), {
+        waitUntil: "networkidle",
+      });
+      await waitForPage(page);
+      await page.waitForFunction(
+        () =>
+          document.querySelector('.docs-sidebar a[aria-current="page"]') !==
+          null,
+        undefined,
+        { timeout: 15000 }
+      );
+
+      const before = await readSidebar();
+      assert.equal(before.missing, false, "the sidebar did not render");
+      assert.equal(
+        before.activeCount,
+        1,
+        `sidebar has ${before.activeCount} active links, expected exactly one`
+      );
+      assert.match(
+        String(before.activeText),
+        /DocsBrandComponent/,
+        `active link is ${JSON.stringify(before.activeText)}`
+      );
+      assert.equal(
+        before.activeInBox,
+        true,
+        "the active link is outside the sidebar's visible scroll box"
+      );
+
+      const sidebar = page.locator(".docs-sidebar").first();
+      const codeLink = sidebar
+        .locator("a", { hasText: "DocsCodeComponent" })
+        .first();
+      // Bring the sibling into view before clicking so Playwright's actionability
+      // scroll does not change the offset we are comparing against.
+      await codeLink.evaluate((link) => {
+        const container = document.querySelector(".docs-sidebar") as HTMLElement;
+        const box = container.getBoundingClientRect();
+        const rect = link.getBoundingClientRect();
+        container.scrollTop += rect.top - box.top - 40;
+      });
+      await page.waitForTimeout(300);
+      const beforeClick = await readSidebar();
+      assert.ok(
+        beforeClick.scrollTop > 0,
+        "could not establish a non-zero sidebar scroll offset before navigating"
+      );
+
+      await codeLink.click();
+      await page.waitForFunction(
+        () => {
+          const active = document.querySelector(
+            '.docs-sidebar a[aria-current="page"]'
+          );
+          return Boolean(
+            active && /DocsCodeComponent/.test(active.textContent ?? "")
+          );
+        },
+        undefined,
+        { timeout: 15000 }
+      );
+      await page.waitForTimeout(300);
+      const after = await readSidebar();
+      assert.equal(
+        after.activeCount,
+        1,
+        `after navigation the sidebar has ${after.activeCount} active links`
+      );
+      assert.match(String(after.activeText), /DocsCodeComponent/);
+      assert.deepEqual(
+        after.expanded,
+        beforeClick.expanded,
+        "expanded navigation groups changed across an in-app navigation"
+      );
+      assert.ok(
+        Math.abs(after.scrollTop - beforeClick.scrollTop) <= 2,
+        `sidebar scrollTop was not retained: ${beforeClick.scrollTop} -> ${after.scrollTop}`
+      );
+
+      await page.goBack();
+      await page.waitForFunction(
+        () => {
+          const active = document.querySelector(
+            '.docs-sidebar a[aria-current="page"]'
+          );
+          return Boolean(
+            active && /DocsBrandComponent/.test(active.textContent ?? "")
+          );
+        },
+        undefined,
+        { timeout: 15000 }
+      );
+      await page.waitForTimeout(300);
+      const back = await readSidebar();
+      assert.equal(back.activeCount, 1);
+      assert.match(String(back.activeText), /DocsBrandComponent/);
+      assert.ok(
+        Math.abs(back.scrollTop - beforeClick.scrollTop) <= 2,
+        `sidebar scrollTop was not restored after back: ${beforeClick.scrollTop} -> ${back.scrollTop}`
+      );
+      assert.deepEqual(
+        back.expanded,
+        beforeClick.expanded,
+        "expanded navigation groups changed across back navigation"
+      );
+
+      await page.setViewportSize(MOBILE);
+      await page.goto("about:blank");
+      await page.goto(routeUrl(baseUrl, BRAND_ROUTE), {
+        waitUntil: "networkidle",
+      });
+      await waitForPage(page);
+      const toggle = page.locator(".docs-drawer-toggle").first();
+      await toggle.waitFor({ state: "visible", timeout: 5000 });
+      await toggle.click();
+      const panel = page.locator("#docs-sidebar-panel");
+      await panel.waitFor({ state: "visible", timeout: 5000 });
+      await page.waitForTimeout(300);
+      const mobile = await panel.evaluate((element) => {
+        const active = Array.from(
+          element.querySelectorAll('a[aria-current="page"]')
+        );
+        const rect = active[0]?.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return {
+          activeCount: active.length,
+          activeText: active[0]?.textContent?.trim() ?? null,
+          visible: rect
+            ? rect.bottom > Math.max(box.top, 0) &&
+              rect.top < Math.min(box.bottom, window.innerHeight) &&
+              rect.width > 0 &&
+              rect.height > 0
+            : false,
+        };
+      });
+      assert.equal(
+        mobile.activeCount,
+        1,
+        `the open drawer has ${mobile.activeCount} active links`
+      );
+      assert.match(String(mobile.activeText), /DocsBrandComponent/);
+      assert.equal(
+        mobile.visible,
+        true,
+        "the open mobile drawer does not show the active navigation item"
+      );
+
+      return {
+        before: { ...before, expanded: before.expanded.length },
+        beforeClick: {
+          ...beforeClick,
+          expanded: beforeClick.expanded.length,
+        },
+        after: { ...after, expanded: after.expanded.length },
+        back: { ...back, expanded: back.expanded.length },
+        mobile,
+      };
+    });
+
     // 9. axe-core -----------------------------------------------------------
     await test("axe-core finds 0 WCAG 2.1 A/AA + best-practice violations on home, class, component, tutorial, 404 and search at 1440 and 390", async (page) => {
       const states: {
@@ -1296,6 +1858,17 @@ async function main(): Promise<void> {
           .filter((entry: any) => entry.kind === "native")
           .map((entry: any) => entry.componentUid)
       );
+      // Only these pages may legitimately keep the designed unavailable card:
+      // components whose required inputs are runtime-only objects, and the
+      // search palette whose preview kind is "none". DocsPageHost is allowed to
+      // hold an inner unavailable card: it mounts one bounded nested page and
+      // the recursion guard stops the second, self-referential mount.
+      const requiredRuntimeFallbacks = new Set([
+        "DocsContributionComponent",
+        "DocsSlotComponent",
+      ]);
+      const noneKindFallbacks = new Set(["DocsSearchPaletteComponent"]);
+      const boundedNestedHosts = new Set(["DocsPageHostComponent"]);
       assert.ok(
         componentPages.length >= 38,
         `served snapshot has ${componentPages.length} kind:"component" pages, expected at least 38`
@@ -1325,6 +1898,16 @@ async function main(): Promise<void> {
             .locator(".docs-preview-unavailable")
             .count();
           const hostCount = await page.locator(".docs-preview-host > *").count();
+          const mountedTag =
+            hostCount > 0
+              ? await page
+                  .locator(".docs-preview-host")
+                  .first()
+                  .evaluate(
+                    (element) =>
+                      element.firstElementChild?.tagName.toLowerCase() ?? null
+                  )
+              : null;
           let stageHeight = 0;
           if (stageCount) {
             const box = await page
@@ -1345,6 +1928,38 @@ async function main(): Promise<void> {
               name: entry.route,
               reason: "snapshot declares a native preview but no .docs-preview-stage rendered",
             });
+          }
+          const isAllowedFallback =
+            requiredRuntimeFallbacks.has(entry.title) ||
+            noneKindFallbacks.has(entry.title);
+          if (expectsNative && !isAllowedFallback) {
+            if (boundedNestedHosts.has(entry.title)) {
+              if (hostCount < 1) {
+                failures.push({
+                  name: entry.route,
+                  reason:
+                    "page-host preview mounted no bounded nested page",
+                });
+              }
+            } else {
+              if (unavailableCount > 0) {
+                failures.push({
+                  name: entry.route,
+                  reason: `native preview fell back to the designed unavailable card (${unavailableCount})`,
+                });
+              }
+              if (hostCount < 1) {
+                failures.push({
+                  name: entry.route,
+                  reason: "native preview mounted no host child",
+                });
+              } else if (component?.selector && mountedTag !== component.selector) {
+                failures.push({
+                  name: entry.route,
+                  reason: `mounted component ${mountedTag} does not match selector ${component.selector}`,
+                });
+              }
+            }
           }
           if (stageCount > 0) {
             if (unavailableCount === 0 && hostCount === 0) {
@@ -1369,6 +1984,7 @@ async function main(): Promise<void> {
             errorCount,
             unavailableCount,
             hostCount,
+            mountedTag,
             stageHeight,
             pageErrors: buckets.pageErrors,
             consoleErrors: buckets.consoleErrors,

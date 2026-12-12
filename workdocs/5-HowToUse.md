@@ -75,6 +75,7 @@ Every command accepts the same source and target options:
 - `--routing <strategy>` - routing strategy (default and only supported value: `hash`).
 - `--targets <list>` - restricts `build` to the listed renderers (comma or space separated).
 - `--storybook-url <https-url>` / `--storybook-allow <origins...>` - hosted Storybook base URL and explicit `@story-iframe` origin allowlist (both `https`).
+- `--storybook-base-path <path>` - Story URL prefix for Storybook iframes, independent of `--base-href` (defaults to `<base-href>/storybook`).
 - `--logo <path-or-url>`, `--title <text>`, `--nav-link <label=url...>`, `--tracking-code <html>`, `--static-files <paths...>`, `--css <paths...>` - site customization and theming.
 - `--tutorials <paths...>` - Markdown/JSON tutorial files or directories (directories are read recursively; Markdown front matter supports `name`, `title`, `description`, `parent`, and `order`).
 - `--plugins`, `--extractors`, `--theme`, `--layout` - TDS-compatibility values; see [CLI.md](./CLI.md).
@@ -103,9 +104,12 @@ node ./bin/docaf.mjs build --tsconfig ./tsconfig.json --include "src/**/*.ts" \
 
 The emitted site uses hash routing and relative asset URLs (`--base-href ./`), so
 `./docs/index.html` can be opened directly from disk (`file://`) as well as served over
-HTTP from any subpath. Under `file://` the snapshot is read from the generated
-`assets/docs/snapshot.js`; over HTTP the runtime fetches `assets/docs/snapshot.json`.
-Use `--base-href /` only when the site is always served from the domain root.
+HTTP from any subpath. Every page is a prebuilt `<route>/index.html`; each page loads the
+compact `assets/docs/pages.js`, `assets/docs/search.js`, and `assets/docs/navigation.js`
+classic-script payloads, and the runtime bulk-hydrates only the page index. Per-route layout
+payloads under `assets/docs/layouts/` are loaded on demand, so the generated pages never
+load `assets/docs/snapshot.js` or `snapshot.json`. Use `--base-href /` only when the site is
+always served from the domain root.
 
 #### Site customization and Storybook
 
@@ -122,13 +126,16 @@ docaf reads `workdocs/assets/slogans.json` from the documented repository, falls
 installed `@decaf-ts/*` package slogans, and finally to the decaf CLI fallback.
 
 `@story <path>` / `@story-export <name>` on an `@component` class adds a Storybook
-preview. Set `--storybook-url https://...` to compose iframe URLs, or use
-`@story-iframe https://...` with an origin allowed by `--storybook-allow`. The iframe is
-sandboxed, lazy-loaded, and shows loading, error, and "URL not configured" states. Real story
-ids are read from an auto-detected `.storybook/story-id-map.json` (generated from
-`storybook-static/index.json`); the map shape, the static Storybook `noEmit:false` /
-`preview-head.html` requirements, and how to serve the docs beside the catalog are in the
-[Storybook guide](./workdocs/6d-Storybook.md). The full
+preview. The default `npm run docs` / `npm run docs:decaf` scripts build Storybook first and
+the target copies `storybook-static/` into `<base-href>/storybook`, so stories render live
+from the default build; `--storybook-base-path` overrides that prefix independently of
+`--base-href`. Set `--storybook-url https://...` for a hosted catalog, or use
+`@story-iframe https://...` with an origin allowed by `--storybook-allow`; hosted and
+explicit URLs must be `https`. The iframe is sandboxed, lazy-loaded, and shows loading,
+error, and "URL not configured" states. Real story ids are read from an auto-detected
+`.storybook/story-id-map.json` (generated from `storybook-static/index.json`); the map shape,
+the static Storybook `noEmit:false` / `preview-head.html` requirements, and the prefix
+options are in the [Storybook guide](./workdocs/6d-Storybook.md). The full
 mapping is in the [BetterDocs compatibility guide](./workdocs/6a-BetterDocsCompatibility.md); CLI,
 diagnostics, snapshot, and renderer details are in the [docaf extras guide](./workdocs/6b-DocafExtras.md);
 the region-by-region UI comparison is in the [UI and feature parity guide](./workdocs/6c-UiParity.md).
@@ -141,8 +148,13 @@ sidebar, navigation tree, breadcrumbs, table of contents, symbol header, signatu
 members, parameters, returns, examples, source, code, text, search, preview, tutorial, and
 the page hosts) - shipped with `@decaf-ts/docaf/for-angular` under
 `src/for-angular/components/`. A route is resolved by the docs page host through
-`DocsPageService`, which returns the page's nested layout graph; each semantic section is
-then drawn by the matching component.
+`DocsPageService` at build time, which returns the page's nested layout graph; each semantic
+section is then drawn by the matching component. The generated page is real HTML before any
+script runs. In the browser, `DocsAngularRuntime.resolveLayout` loads the compact per-route
+layout payload under `assets/docs/layouts/`, merges the separate search and navigation
+payloads, and hydrates only the page index into the RAM adapter; the full snapshot is used
+only by tooling consumers. See the [docaf extras guide](./workdocs/6b-DocafExtras.md) for the
+full runtime contract.
 
 The components and layouts register themselves with the Decaf rendering engine under
 semantic tags (for example `docs.text`, `docs.code`, `docs.members`) via
@@ -246,7 +258,8 @@ npm run test:e2e       # build, then run the Playwright end-to-end suite
 npm run test:parity    # parity checks against the recorded BetterDocs baseline
 npm run test:docker    # build the image and run bin/docker-smoke.sh end to end
 npm run coverage       # full suite with coverage and reports
-npm run docs           # README + build + self-hosted API docs
+npm run build-storybook # static Storybook catalog in storybook-static/
+npm run docs           # README + Storybook + build + self-hosted API docs
 ```
 
 The individual unit, integration, distribution, circular-dependency, and release
@@ -259,12 +272,13 @@ Documentation sources are Markdown under `workdocs/` and JSDoc comments in `src/
 build setting is passed as a CLI argument:
 
 ```bash
-npm run readme   # compose README.md from workdocs/ with markdown-include
-npm run docs     # readme + build + decaf docs build --output ./docs --base-href ./
+npm run readme          # compose README.md from workdocs/ with markdown-include
+npm run build-storybook # static catalog so @story previews render in the default build
+npm run docs            # readme + storybook + build + decaf docs build --output ./docs --base-href ./
 ```
 
-`npm run docs` writes the portable snapshot to `.decaf-docs/snapshot.json` and the
-Angular site to `docs/`. `README.md` is generated: edit `workdocs/` and regenerate it
+`npm run docs` writes the portable snapshot to `.decaf-docs/snapshot.json`, the prebuilt
+per-page site and compact payloads to `docs/`. `README.md` is generated: edit `workdocs/` and regenerate it
 instead of editing it by hand. The authoring rules are in the
 [documentation guide](./workdocs/tutorials/Documentation.md).
 

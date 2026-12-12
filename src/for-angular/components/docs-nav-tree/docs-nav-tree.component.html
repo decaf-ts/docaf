@@ -8,7 +8,12 @@
       @if (item.children?.length) {
         <div class="docs-nav-row">
           @if (item.route) {
-            <a [routerLink]="routeOf(item)" [fragment]="item.anchor">{{ item.label }}</a>
+            <a
+              [routerLink]="routeOf(item)"
+              [fragment]="item.anchor"
+              [class.docs-nav-active]="isActive(item)"
+              [attr.aria-current]="isActive(item) ? 'page' : null"
+            >{{ item.label }}</a>
           } @else {
             <button
               type="button"
@@ -34,7 +39,12 @@
           <docs-nav-tree [items]="item.children" [root]="false"></docs-nav-tree>
         }
       } @else if (item.route) {
-        <a [routerLink]="routeOf(item)" [fragment]="item.anchor">{{ item.label }}</a>
+        <a
+          [routerLink]="routeOf(item)"
+          [fragment]="item.anchor"
+          [class.docs-nav-active]="isActive(item)"
+          [attr.aria-current]="isActive(item) ? 'page' : null"
+        >{{ item.label }}</a>
       } @else {
         <span class="docs-nav-group">{{ item.label }}</span>
       }

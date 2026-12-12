@@ -16,7 +16,8 @@ The package ships:
 
 - a `decaf docs` cli-module for `@decaf-ts/cli` with `init`, `snapshot`, and `build`
   commands;
-- a portable runtime that hydrates the same snapshot in the browser;
+- a static-site renderer that emits a real HTML document per page plus a compact page
+  index, and a runtime that bulk-hydrates only that index for navigation and search;
 - a Docker image that runs the CLI as a non-root user against mounted source and output
   folders.
 

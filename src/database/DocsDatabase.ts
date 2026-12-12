@@ -12,6 +12,7 @@ import {
   DocLookupModel,
   DocManifestModel,
   DocNavigationItemModel,
+  DocPageIndexModel,
   DocPageModel,
   DocParameterModel,
   DocReferenceModel,
@@ -76,6 +77,14 @@ export class DocsDatabase {
   readonly componentPreviews: Repository<DocComponentPreviewModel, RamAdapter>;
   readonly tutorials: Repository<DocTutorialModel, RamAdapter>;
   readonly pages: Repository<DocPageModel, RamAdapter>;
+  /**
+   * Lightweight page index used by the static-site runtime.
+   *
+   * Holds only page links and metadata (route, href, title, kind, breadcrumbs,
+   * anchors, search tokens); it is bulk-hydrated in one pass and is not part of
+   * the full docs snapshot tables.
+   */
+  readonly pageIndex: Repository<DocPageIndexModel, RamAdapter>;
   readonly sections: Repository<DocSectionModel, RamAdapter>;
   readonly routes: Repository<DocRouteModel, RamAdapter>;
   readonly links: Repository<DocLinkModel, RamAdapter>;
@@ -133,6 +142,7 @@ export class DocsDatabase {
     );
     this.tutorials = new Repository(this.adapter, DocTutorialModel);
     this.pages = new Repository(this.adapter, DocPageModel);
+    this.pageIndex = new Repository(this.adapter, DocPageIndexModel);
     this.sections = new Repository(this.adapter, DocSectionModel);
     this.routes = new Repository(this.adapter, DocRouteModel);
     this.links = new Repository(this.adapter, DocLinkModel);

@@ -349,10 +349,12 @@ describe("AngularDocsBuildTarget prepare", () => {
     );
     expect(evaluatedGlobal(i18nScript).__DOCAF_DOCS_I18N__).toEqual({ en });
 
-    expect(appConfig).toContain("__DOCAF_DOCS_SNAPSHOT__");
     expect(appConfig).toContain(
-      "new DocsAngularRuntime(DOCS_PREVIEWS as any, embeddedSnapshot())"
+      "new DocsAngularRuntime(DOCS_PREVIEWS as any)"
     );
+    expect(appConfig).toContain("__DOCAF_DOCS_RUNTIME__");
+    expect(appConfig).not.toContain("embeddedSnapshot");
+    expect(appConfig).not.toContain("__DOCAF_DOCS_SNAPSHOT__");
     expect(appConfig).not.toContain("fileSnapshot()");
     expect(appConfig).toContain("__DOCAF_DOCS_I18N__");
     expect(appConfig).not.toContain("assets/i18n/en.json");
@@ -641,7 +643,10 @@ describe("AngularDocsBuildTarget classic file output (SAA-1163)", () => {
     expect(html).toContain('<base href="./">');
 
     const bootstrap = [
-      '<script src="assets/docs/snapshot.js"></script>',
+      '<script>globalThis.__DOCAF_ASSETS_BASE__ = "./";</script>',
+      '<script src="assets/docs/navigation.js"></script>',
+      '<script src="assets/docs/pages.js"></script>',
+      '<script src="assets/docs/search.js"></script>',
       '<script src="assets/i18n/en.js"></script>',
       '<script src="file-protocol-shim.js"></script>',
       '<script src="main.js"></script>',
@@ -652,6 +657,7 @@ describe("AngularDocsBuildTarget classic file output (SAA-1163)", () => {
       expect(index).toBeGreaterThan(cursor);
       cursor = index;
     }
+    expect(html).not.toContain("assets/docs/snapshot.js");
 
     const shim = fs.readFileSync(
       path.join(dist, "file-protocol-shim.js"),

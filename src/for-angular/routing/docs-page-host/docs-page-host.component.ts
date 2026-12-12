@@ -131,8 +131,7 @@ export class DocsPageHostComponent implements OnInit, OnDestroy {
     this.error = undefined;
     this.notFound = false;
     try {
-      const service = await this.runtime.initialize();
-      this.layout = await service.resolveLayout(route);
+      this.layout = await this.runtime.resolveLayout(route);
       this.publishContext(this.layout);
     } catch (error) {
       this.layout = undefined;

@@ -473,6 +473,21 @@ export function resolveDocsConfig(
     storybookOrigins.sort();
   }
   const storybookIdMap = resolveStorybookIdMap(root, options.storybookIdMap);
+  const storybookBasePath = assertNonEmpty(
+    options.storybookBasePath,
+    "DOCAF_CONFIG_STORYBOOK",
+    "--storybook-base-path must be a non-empty path or URL."
+  );
+  if (
+    storybookBasePath &&
+    /^[a-z]+:/i.test(storybookBasePath) &&
+    !/^https:\/\//i.test(storybookBasePath)
+  ) {
+    throw configError(
+      "DOCAF_CONFIG_STORYBOOK",
+      `--storybook-base-path URL "${storybookBasePath}" must use https.`
+    );
+  }
 
   const customization = {
     logo: assertNonEmpty(
@@ -575,6 +590,7 @@ export function resolveDocsConfig(
     storybook: {
       url: storybookUrl,
       origins: storybookOrigins,
+      ...(storybookBasePath ? { basePath: storybookBasePath } : {}),
       ...(storybookIdMap
         ? { idMapPath: storybookIdMap.path, idMap: storybookIdMap.ids }
         : {}),
