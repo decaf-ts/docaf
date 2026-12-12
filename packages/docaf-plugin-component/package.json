@@ -1,6 +1,7 @@
 {
   "name": "@decaf-ts/docaf-plugin-component",
   "version": "0.1.0",
+  "license": "MPL-2.0",
   "description": "Optional docaf generator plugin that extracts BetterDocs @component records.",
   "type": "module",
   "main": "./index.ts",

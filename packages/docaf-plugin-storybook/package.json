@@ -1,6 +1,7 @@
 {
   "name": "@decaf-ts/docaf-plugin-storybook",
   "version": "0.1.0",
+  "license": "MPL-2.0",
   "description": "Optional docaf generator plugin that resolves BetterDocs @story tags into Storybook previews.",
   "type": "module",
   "main": "./index.ts",
