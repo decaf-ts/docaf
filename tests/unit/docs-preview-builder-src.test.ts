@@ -13,6 +13,7 @@ interface ComponentFixture {
   docletUid?: string;
   exampleIds?: string[];
   properties?: string[];
+  aliases?: Record<string, string>;
   events?: string[];
   name?: string;
 }
@@ -72,6 +73,7 @@ function datasetWith(
           componentUid,
           name,
           kind: "input",
+          alias: component.aliases?.[name],
         })
     ),
     componentEvents: (component.events ?? []).map(
@@ -202,6 +204,98 @@ describe("PreviewBuilder literal extraction", () => {
     const dataset = datasetWith(
       { properties: ["label"] },
       [{ uid: "example:unterminated", code: 'label: "unterminated' }]
+    );
+
+    new PreviewBuilder().process(dataset);
+
+    expect(previewFor(dataset).inputDefaults).toEqual({});
+  });
+});
+
+describe("PreviewBuilder alias and template binding extraction", () => {
+  it("extracts alias defaults from Angular template bindings", () => {
+    const dataset = datasetWith(
+      {
+        properties: ["label", "count"],
+        aliases: { count: "itemCount" },
+      },
+      [
+        {
+          uid: "example:binding",
+          code: `<app-widget [label]="'Hello'" [itemCount]="3"></app-widget>`,
+        },
+      ]
+    );
+
+    new PreviewBuilder().process(dataset);
+
+    expect(previewFor(dataset).inputDefaults).toEqual({
+      label: "Hello",
+      count: 3,
+    });
+  });
+
+  it("extracts number, boolean and plain attribute binding literals", () => {
+    const dataset = datasetWith(
+      { properties: ["ratio", "disabled", "label"] },
+      [
+        {
+          uid: "example:binding-literals",
+          code: '<app-widget [ratio]="1.5" [disabled]="false" label="hi"></app-widget>',
+        },
+      ]
+    );
+
+    new PreviewBuilder().process(dataset);
+
+    expect(previewFor(dataset).inputDefaults).toEqual({
+      ratio: 1.5,
+      disabled: false,
+      label: "hi",
+    });
+  });
+
+  it("resolves binding defaults through a property alias", () => {
+    const dataset = datasetWith(
+      { properties: ["value"], aliases: { value: "model" } },
+      [
+        {
+          uid: "example:alias-binding",
+          code: '<app-widget [model]="42"></app-widget>',
+        },
+      ]
+    );
+
+    new PreviewBuilder().process(dataset);
+
+    expect(previewFor(dataset).inputDefaults).toEqual({ value: 42 });
+  });
+
+  it("prefers object-literal defaults over template bindings", () => {
+    const dataset = datasetWith(
+      { properties: ["count"], aliases: { count: "itemCount" } },
+      [
+        {
+          uid: "example:precedence",
+          code: 'count: 7 <app-widget [itemCount]="3" />',
+        },
+      ]
+    );
+
+    new PreviewBuilder().process(dataset);
+
+    expect(previewFor(dataset).inputDefaults).toEqual({ count: 7 });
+  });
+
+  it("ignores non-literal expressions in bindings", () => {
+    const dataset = datasetWith(
+      { properties: ["count", "label"] },
+      [
+        {
+          uid: "example:non-literal",
+          code: '<app-widget [count]="items.length" [label]="name"></app-widget>',
+        },
+      ]
     );
 
     new PreviewBuilder().process(dataset);

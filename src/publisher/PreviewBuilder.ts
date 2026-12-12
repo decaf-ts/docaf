@@ -30,9 +30,15 @@ export class PreviewBuilder {
 
     for (const component of dataset.components) {
       const doclet = doclets.get(component.docletUid);
-      const properties = dataset.componentProperties
-        .filter((property) => property.componentUid === component.uid)
-        .map((property) => property.name);
+      const componentProperties = dataset.componentProperties.filter(
+        (property) => property.componentUid === component.uid
+      );
+      const properties = componentProperties.map((property) => property.name);
+      const aliases = new Map<string, string>();
+      for (const property of componentProperties) {
+        if (property.alias && property.alias !== property.name)
+          aliases.set(property.name, property.alias);
+      }
       const events = dataset.componentEvents
         .filter((event) => event.componentUid === component.uid)
         .map((event) => event.name);
@@ -42,7 +48,15 @@ export class PreviewBuilder {
           const example = examples.get(exampleUid);
           if (!example) continue;
           previews.push(
-            this.preview(component, doclet, example, properties, events, order)
+            this.preview(
+              component,
+              doclet,
+              example,
+              properties,
+              aliases,
+              events,
+              order
+            )
           );
           order += 1;
         }
@@ -68,6 +82,7 @@ export class PreviewBuilder {
     doclet: DocletModel,
     example: DocExampleModel,
     properties: string[],
+    aliases: ReadonlyMap<string, string>,
     events: string[],
     order: number
   ): DocComponentPreviewModel {
@@ -81,7 +96,7 @@ export class PreviewBuilder {
       entry: component.uid,
       sourceFile: component.sourceFile,
       controls: properties,
-      inputDefaults: this.defaultsFrom(example.code, properties),
+      inputDefaults: this.defaultsFrom(example.code, properties, aliases),
     });
   }
 
@@ -98,17 +113,74 @@ export class PreviewBuilder {
     return base.replace(/\s+/g, " ").trim();
   }
 
+  /**
+   * @description Resolves the input defaults declared by an example for the
+   * given component properties.
+   * @summary Each property is looked up by its declared name and, when an
+   * alias exists, by that alias, so Angular templates binding the public input
+   * (for example `[itemCount]="10"` for `itemCount -> count`) still populate
+   * the underlying property. Four sources are tried in precedence order:
+   * object-literal `name: value` / `alias: value`, then template bindings
+   * (`[alias]="literal"` / `alias="literal"`). The first literal found wins and
+   * is typed by `literal()`; properties with no resolvable value are omitted.
+   * @param {string} code - The example source to scan for declared defaults.
+   * @param {readonly string[]} properties - Declared component property names
+   * to resolve defaults for.
+   * @param {ReadonlyMap<string, string>} [aliases] - Map of property name to
+   * public input alias; defaults to an empty map, disabling alias lookup.
+   * @returns {Record<string, string | number | boolean>} Resolved, typed
+   * defaults keyed by the declared property name.
+   */
   private defaultsFrom(
     code: string,
-    properties: readonly string[]
+    properties: readonly string[],
+    aliases: ReadonlyMap<string, string> = new Map()
   ): Record<string, string | number | boolean> {
     const defaults: Record<string, string | number | boolean> = {};
     for (const property of properties) {
-      const value = this.defaultValue(code, property);
+      const alias = aliases.get(property);
+      const value =
+        this.defaultValue(code, property) ??
+        (alias ? this.defaultValue(code, alias) : undefined) ??
+        this.bindingValue(code, property) ??
+        (alias ? this.bindingValue(code, alias) : undefined);
       if (value === undefined) continue;
       defaults[property] = this.literal(value);
     }
     return defaults;
+  }
+
+  /**
+   * @description Extracts an Angular template binding default for an input.
+   * @summary Matches both property (`[alias]="literal"`/`[name]="literal"`) and
+   * plain attribute (`alias="literal"`/`name="literal"`) syntax. Bracketed
+   * bindings only accept real literals (quoted string, number or boolean);
+   * plain attributes are treated as strings, matching HTML semantics.
+   * @param {string} code - The example source to scan for the binding.
+   * @param {string} name - Property or input alias to match as the attribute.
+   * @returns {string | undefined} The matched literal as written (JSON-quoted
+   * for plain string attributes), or undefined when absent or non-literal.
+   */
+  private bindingValue(code: string, name: string): string | undefined {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const bracketed = new RegExp(
+      `\\[\\s*${escaped}\\s*\\]\\s*=\\s*(['"])([\\s\\S]*?)\\1`
+    ).exec(code);
+    if (bracketed) {
+      const inner = bracketed[2].trim();
+      if (/^(['"]).*\1$/.test(inner) && inner.length >= 2) return inner;
+      if (/^(?:true|false|-?\d+(?:\.\d+)?)$/.test(inner)) return inner;
+      return undefined;
+    }
+    const plain = new RegExp(
+      `(?:^|[\\s>])${escaped}\\s*=\\s*(['"])([\\s\\S]*?)\\1`
+    ).exec(code);
+    if (plain) {
+      const inner = plain[2];
+      if (/^(?:true|false|-?\d+(?:\.\d+)?)$/.test(inner)) return inner;
+      return JSON.stringify(inner);
+    }
+    return undefined;
   }
 
   private defaultValue(code: string, property: string): string | undefined {
