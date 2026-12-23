@@ -42,7 +42,7 @@ the ESM parcel.
 | BetterDocs | docaf equivalent |
 | --- | --- |
 | `npm install --save-dev better-docs` | `npm install --save-dev @decaf-ts/docaf @decaf-ts/cli` |
-| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf/jsdoc` (Node >= 20.19 compatibility shim) or `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
+| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx jsdoc -c ./jsdoc.json -t ./node_modules/@decaf-ts/docaf/jsdoc` (point `-c` at your JSDoc config; Node >= 20.19 compatibility shim) or `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
 | `"script": { "docs": "jsdoc -c jsdoc.json" }` | `"script": { "docs": "decaf docs build" }` |
 | `jsdoc.json` `"opts": { "template": "node_modules/better-docs" }` | `"opts": { "template": "./node_modules/@decaf-ts/docaf/jsdoc" }` (Node >= 20.19 compatibility shim) or no template setting for `decaf docs` |
 | `jsdoc.json` `source.include` / `includePattern` | `--include` / `--exclude` globs |
@@ -61,7 +61,7 @@ ignored. Use `-t ./node_modules/@decaf-ts/docaf/jsdoc` on Node >= 20.19 (the Ang
 range `^20.19.0 || ^22.12.0 || >=24.0.0`); the package-root alias works on the same range.
 `decaf docs build` remains the canonical path.
 
-The three commands are `init`, `snapshot`, and `build`:
+The core commands are `init`, `snapshot`, and `build` (plus the plugin scaffold/inspection commands `plugin create` and `plugin list` documented in [docaf Extras](./workdocs/6b-DocafExtras.md)):
 
 ```bash
 npx decaf docs init --tsconfig ./tsconfig.json --include "src/**/*.ts"

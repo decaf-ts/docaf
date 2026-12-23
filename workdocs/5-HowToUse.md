@@ -24,8 +24,9 @@ npm install --save-dev @decaf-ts/docaf
 npm install --save-dev @decaf-ts/cli
 ```
 
-Every option is a CLI argument - there is no configuration file. Validate the source
-selection, take a target-independent snapshot, and build the site:
+Every option is a CLI argument - there is no configuration file. The only package.json
+setting is the optional `docaf.plugins` plugin allowlist (or pass `--plugin`). Validate
+the source selection, take a target-independent snapshot, and build the site:
 
 ```bash
 npx docaf init --tsconfig ./tsconfig.json --include "src/**/*.ts"
@@ -47,11 +48,15 @@ directory; it never writes a config file.
 docaf init [options]
 docaf snapshot [options]
 docaf build [options]
+docaf plugin create <id> [options]
+docaf plugin list [options]
 
 # same commands through the decaf CLI host
 decaf docs init [options]
 decaf docs snapshot [options]
 decaf docs build [options]
+decaf docs plugin create <id> [options]
+decaf docs plugin list [options]
 ```
 
 | Command | What it does |
@@ -59,8 +64,12 @@ decaf docs build [options]
 | `init` | Validates the source selection and creates the snapshot directory. It never writes a config file. |
 | `snapshot` | Extracts the sources, publishes the documentation, and writes `.decaf-docs/snapshot.json` plus `.decaf-docs/build-cache.json`. No renderer runs. |
 | `build` | Takes (or reuses) a snapshot, then builds the selected renderer targets. |
+| `plugin create <id>` | Scaffolds an installable docaf plugin package (`--allowlist` adds it to `docaf.plugins`); see [PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md). |
+| `plugin list` | Prints the effective plugin allowlist with resolved ids/versions. |
 
-Every command accepts the same source and target options:
+`init`, `snapshot`, and `build` accept the same source and target options (the plugin
+commands take their own options documented in [CLI.md](./CLI.md) and
+[PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md)):
 
 - `--tsconfig <path>` - `tsconfig.json` for the documented sources (default `./tsconfig.json`).
 - `--include <patterns...>` - source include globs, space or comma separated (default `src/**/*.ts`).
@@ -78,6 +87,7 @@ Every command accepts the same source and target options:
 - `--storybook-base-path <path>` - Story URL prefix for Storybook iframes, independent of `--base-href` (defaults to `<base-href>/storybook`).
 - `--logo <path-or-url>`, `--title <text>`, `--nav-link <label=url...>`, `--tracking-code <html>`, `--static-files <paths...>`, `--css <paths...>` - site customization and theming.
 - `--tutorials <paths...>` - Markdown/JSON tutorial files or directories (directories are read recursively; Markdown front matter supports `name`, `title`, `description`, `parent`, and `order`).
+- `--plugin <spec>` / `--plugin-config <json>` - explicit plugin allowlist entry (repeatable, `!` disables a default) and JSON props passed to each plugin `setup`.
 - `--plugins`, `--extractors`, `--theme`, `--layout` - TDS-compatibility values; see [CLI.md](./CLI.md).
 
 Each target builds in a staging directory and is moved into its output directory only

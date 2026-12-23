@@ -1,8 +1,9 @@
 ### Storybook
 
 The Angular renderer's components ship a colocated [Storybook](https://storybook.js.org/)
-catalog. Every component under `src/for-angular/` has a `*.stories.ts` CSF file beside it,
-and the `@story <relative path>` / `@story-export <name>` doclet tags on a component point at
+catalog. Every component under `src/for-angular/` (including the plugin components and the
+page host) has a `*.stories.ts` CSF file beside it; directives such as `DocsMermaidDirective`
+are not story components. The `@story <relative path>` / `@story-export <name>` doclet tags on a component point at
 those files (`@story-export` defaults to `Default`) so a generated API page can embed the
 matching story. The full `@story` pipeline and the `--storybook-url` / `--storybook-allow`
 build flags are covered in [docaf Extras](./workdocs/6b-DocafExtras.md).

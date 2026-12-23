@@ -35,7 +35,7 @@ docaf plugin list [options]
 | `plugin create <id>` | Scaffolds an installable docaf plugin package (manifest, peers, panel/page/theme/locale/generator examples). `--allowlist` adds it to `docaf.plugins`; it never installs or builds. |
 | `plugin list` | Prints the effective allowlist (default bundled plugins plus project `docaf.plugins` and `--plugin` entries) with resolved ids/versions. Resolves only listed entries; never scans `node_modules` or enables anything. |
 
-All three commands accept the source, customization, and target options below.
+The `init`, `snapshot`, and `build` commands accept the source, customization, and target options below; `plugin create` and `plugin list` take their own options.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
@@ -139,9 +139,10 @@ Configuration and selection:
 | `DOCAF_CONFIG_TARGET_INVALID` | Invalid renderer target value (`--output`, `--routing`, `--configuration`, `--base-href`) |
 | `DOCAF_CONFIG_TSCONFIG_MISSING` | `--tsconfig` path does not exist |
 | `DOCAF_CONFIG_TSCONFIG_INVALID` | tsconfig cannot be parsed or converted |
-| `DOCAF_CONFIG_PLUGINS` / `DOCAF_PLUGIN_UNSUPPORTED` | Malformed or unknown plugin names |
-| `DOCAF_CONFIG_EXTRACTORS` / `DOCAF_COMPONENT_EXTRACTOR_UNSUPPORTED` | Malformed or unknown component extractors |
-| `DOCAF_CONFIG_STORAGE_UNSUPPORTED` / `DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED` | Unsupported storage adapter, snapshot format, schema version, or empty file name |
+| `DOCAF_PLUGIN_UNSUPPORTED` | Unknown plugin name passed to the TDS-compatibility `--plugins` option |
+| `DOCAF_COMPONENT_EXTRACTOR_UNSUPPORTED` | Unknown component extractor name |
+| `DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED` | Empty or unsupported `--snapshot-file` / snapshot configuration |
+| `DOCAF_CONFIG_TUTORIALS` | Invalid tutorial file extension, missing path, or malformed tutorial/front matter |
 | `DOCAF_CONFIG_STORYBOOK` | Invalid `--storybook-url` / `--storybook-allow` value (must be `https`) |
 | `DOCAF_CONFIG_CUSTOMIZATION` | Invalid `--logo`, `--title`, or `--nav-link` value |
 | `DOCAF_NO_SOURCES` / `DOCAF_SOURCE_MISSING` | No source matched, or a selected source is missing |
@@ -152,11 +153,16 @@ Configuration and selection:
 | `DOCAF_SNAPSHOT_MUTATED` | A renderer modified the published snapshot |
 | `DOCAF_PACKAGE_ROOT` | The docaf package root could not be located; install it or set `DOCAF_PACKAGE_ROOT` |
 | `DOCAF_PLUGIN_PEER_MISMATCH` | A plugin's `@angular/core` or `@decaf-ts/ui-decorators` peer range excludes the docaf host version |
-| `DOCAF_PLUGIN_MANIFEST_INVALID` | Missing/invalid `decaf.plugin` manifest or unsupported `apiVersion` |
+| `DOCAF_PLUGIN_MANIFEST_INVALID` / `DOCAF_PLUGIN_MANIFEST_UNREADABLE` | Missing/invalid `decaf.plugin` manifest, unsupported `apiVersion`, or unreadable package manifest |
 | `DOCAF_PLUGIN_ENTRY_MISSING` / `DOCAF_PLUGIN_ENTRY_INVALID` | The plugin entry is missing or escapes its package |
 | `DOCAF_PLUGIN_PACKAGE_NOT_FOUND` / `DOCAF_PLUGIN_SPEC_INVALID` | An allowlist entry is not installed or is not a valid package name/path |
+| `DOCAF_PLUGIN_PROJECT_LIST_INVALID` | `package.json` `docaf.plugins` is not an array of non-empty strings |
+| `DOCAF_PLUGIN_CONFIG_INVALID` | `--plugin-config` is not valid JSON or not an object |
+| `DOCAF_PLUGIN_DUPLICATE_ID` | Two allowlisted plugins declare the same manifest id |
+| `DOCAF_PLUGIN_RESOLVE_FAILED` / `DOCAF_PLUGIN_LOAD_FAILED` / `DOCAF_PLUGIN_SETUP_FAILED` | The plugin could not be resolved, imported, or its `setup` threw |
+| `DOCAF_PLUGIN_ASSET_INVALID` / `DOCAF_PLUGIN_ASSET_MISSING` | A plugin theme/locale asset is invalid, escapes the plugin package, or is missing |
 | `DOCAF_PLUGIN_GENERATOR_HANDLER_MISSING` | A `generator` contribution names a `handler` that is not an exported constructable class in the plugin entry |
-| `DOCAF_PLUGIN_SCAFFOLD_*` | `docaf plugin create` rejected the id/capabilities or the target directory is not empty |
+| `DOCAF_PLUGIN_SCAFFOLD_*` | `docaf plugin create` rejected the id/capabilities/allowlist or the target directory is not empty |
 
 Extraction and publication:
 
