@@ -38,13 +38,13 @@
   @if (sectionsBlock) {
     <div class="docs-home-sections">
       <ng-container *docsSlot="docSlot('docs.sections', sectionsBlock)">
-        <ngx-decaf-component-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock" [children]="sectionsBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     </div>
   }
   @for (block of extraBlocks; track $index) {
     <ng-container *docsSlot="leafSlot(block)">
-      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      <ngx-decaf-renderer [tag]="block.tag" [globals]="block" [children]="block.children ?? []"></ngx-decaf-renderer>
     </ng-container>
   }
 </article>

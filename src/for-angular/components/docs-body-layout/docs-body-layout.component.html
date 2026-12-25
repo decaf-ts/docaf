@@ -24,7 +24,7 @@
       (click)="onPanelClick($event)"
     >
       <ng-container *docsSlot="docSlot('docs.sidebar', sidebarBlock)">
-        <ngx-decaf-component-renderer [tag]="sidebarBlock.tag" [globals]="sidebarBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="sidebarBlock.tag" [globals]="sidebarBlock" [children]="sidebarBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     </div>
     @if (sidebarOpen) {
@@ -39,14 +39,14 @@
   <div class="docs-body-main">
     @if (contentBlock) {
       <ng-container *docsSlot="pageKindSlotForBlock(contentBlock)">
-        <ngx-decaf-component-renderer [tag]="contentBlock.tag" [globals]="contentBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="contentBlock.tag" [globals]="contentBlock" [children]="contentBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     }
   </div>
   @if (tocBlock) {
     <div class="docs-body-aside">
       <ng-container *docsSlot="docSlot('docs.toc', tocBlock)">
-        <ngx-decaf-component-renderer [tag]="tocBlock.tag" [globals]="tocBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="tocBlock.tag" [globals]="tocBlock" [children]="tocBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     </div>
   }

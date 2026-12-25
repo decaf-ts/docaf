@@ -1,6 +1,6 @@
 import { Component, OnInit } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
@@ -37,7 +37,7 @@ interface DocsBrandConfig {
   imports: [
     DocsSlot,
     RouterLink,
-    ComponentRendererComponent
+    DcfRendererComponent
   ],
   templateUrl: "./docs-header.component.html",
   styleUrl: "./docs-header.component.css",

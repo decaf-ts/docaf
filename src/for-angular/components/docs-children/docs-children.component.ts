@@ -1,5 +1,5 @@
 import { Component } from "@angular/core";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { DocsBlockBase } from "../docs-block-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
 
@@ -21,7 +21,7 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
   standalone: true,
   imports: [
     DocsSlot,
-    ComponentRendererComponent
+    DcfRendererComponent
   ],
   templateUrl: "./docs-children.component.html",
   styleUrl: "./docs-children.component.css",

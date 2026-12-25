@@ -3,7 +3,7 @@
     <div class="docs-site-footer-main">
       @for (block of blocks; track $index) {
         <ng-container *docsSlot="leafSlot(block)">
-          <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+          <ngx-decaf-renderer [tag]="block.tag" [globals]="block" [children]="block.children ?? []"></ngx-decaf-renderer>
         </ng-container>
       }
       @if (links.length) {

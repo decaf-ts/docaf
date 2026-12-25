@@ -15,18 +15,19 @@
  * produces a diff. See scripts/baseline/README.md.
  */
 
-const NGX_RENDERER_ID = /NgxPageDirective-([A-Za-z0-9]+)/g;
+const DECAF_RENDERER_ID =
+  /(<(?:ngx-decaf-renderer|ngx-decaf-component-renderer|ngx-decaf-model-renderer)\b[^>]*?)\sid="[^"]*"/g;
 const ANGULAR_SCOPE_ATTRIBUTE =
   /\s+(?:_ngcontent|_nghost)-[A-Za-z0-9-]+(?:="[^"]*")?/g;
 const NG_VERSION_ATTRIBUTE = /\s+ng-version="[^"]*"/g;
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 
 function canonicalizeRendererIds(html) {
-  const order = new Map();
-  return html.replace(NGX_RENDERER_ID, (match, token) => {
-    if (!order.has(token)) order.set(token, order.size);
-    return `NgxPageDirective-${order.get(token)}`;
-  });
+  let order = 0;
+  return html.replace(
+    DECAF_RENDERER_ID,
+    (match, prefix) => `${prefix} id="NgxPageDirective-${order++}"`
+  );
 }
 
 /**

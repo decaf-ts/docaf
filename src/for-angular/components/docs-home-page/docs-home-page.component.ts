@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { DocsPageBase } from "../docs-page-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
 import { asFields, fieldValue, routerRoute } from "../docs-shared";
@@ -25,7 +25,7 @@ import type { DocsSectionEntry } from "../../../ui/views/DocsViews";
   imports: [
     DocsSlot,
     RouterLink,
-    ComponentRendererComponent
+    DcfRendererComponent
   ],
   templateUrl: "./docs-home-page.component.html",
   styleUrl: "./docs-home-page.component.css",

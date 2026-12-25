@@ -5,7 +5,7 @@ import {
   OnDestroy,
   ViewChild,
 } from "@angular/core";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { docsNavigationState } from "../../runtime/DocsNavigationStateService";
 import { DocsBlockBase } from "../docs-block-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
@@ -28,7 +28,7 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
 @Component({
   selector: "docs-sidebar",
   standalone: true,
-  imports: [DocsSlot, ComponentRendererComponent],
+  imports: [DocsSlot, DcfRendererComponent],
   templateUrl: "./docs-sidebar.component.html",
   styleUrl: "./docs-sidebar.component.css",
 })

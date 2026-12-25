@@ -7,7 +7,7 @@ import {
   OnInit,
 } from "@angular/core";
 import { NavigationEnd, Router, RouterLink } from "@angular/router";
-import { ModelRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { filter, Subscription } from "rxjs";
 import type { DocsSiteLayout } from "../../../ui/layouts/DocsSiteLayout";
 import {
@@ -55,7 +55,7 @@ import { DocsAngularRuntime } from "../../runtime/DocsAngularRuntime";
 @Component({
   selector: "docs-page-host",
   standalone: true,
-  imports: [CommonModule, ModelRendererComponent, DocsSlot, RouterLink],
+  imports: [CommonModule, DcfRendererComponent, DocsSlot, RouterLink],
   templateUrl: "./docs-page-host.component.html",
   styleUrl: "./docs-page-host.component.css",
 })

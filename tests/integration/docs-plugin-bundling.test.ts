@@ -29,7 +29,12 @@ const PAGE_ROUTE = "fixture/angular";
 const THEME_TARGET = `assets/plugins/${PLUGIN_ID}/assets/angular-panel.css`;
 const LOCALE_TARGET = `assets/plugins/${PLUGIN_ID}/assets/angular-panel.en.json`;
 const BUDGET_WARNING_BYTES = 3 * 1024 * 1024;
-const BUDGET_ERROR_BYTES = 8 * 1024 * 1024;
+// The file:// classic rebundle inlines all lazy Angular chunks into main.js.
+// With the for-angular 1.7.2 + Ionic 9 baseline the raw production initial
+// bundle is ~80 KB over 240 files, while the classic rebundle measures ~9.28 MB
+// (zero-plugin 9,278,859 bytes, fixture-plugin 9,283,080 bytes), so 12 MiB
+// keeps headroom while still catching meaningful bundle growth.
+const BUDGET_ERROR_BYTES = 12 * 1024 * 1024;
 
 const TSCONFIG = JSON.stringify(
   {

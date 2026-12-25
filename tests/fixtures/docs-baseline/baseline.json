@@ -33,11 +33,11 @@
   "dom": {
     "served": {
       "path": "tests/fixtures/docs-baseline/dom/served-class.html",
-      "sha256": "7bc8525c59e39104eef077e258de5854382279a448062734e15671e66c7c292b"
+      "sha256": "0991d3609138591b51dffc7406ac0eccd31e6d60f25972d2c11e5c4279a55fce"
     },
     "file": {
       "path": "tests/fixtures/docs-baseline/dom/file-class.html",
-      "sha256": "7bc8525c59e39104eef077e258de5854382279a448062734e15671e66c7c292b"
+      "sha256": "0991d3609138591b51dffc7406ac0eccd31e6d60f25972d2c11e5c4279a55fce"
     }
   },
   "regeneration": "npm run build && node scripts/baseline/generate.mjs (compare with --check)"

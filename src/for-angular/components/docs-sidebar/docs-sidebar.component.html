@@ -1,7 +1,7 @@
 <aside #sidebar class="docs-sidebar" aria-label="Documentation navigation" (scroll)="onScroll($event)">
   @for (block of blocks; track $index) {
     <ng-container *docsSlot="leafSlot(block)">
-      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      <ngx-decaf-renderer [tag]="block.tag" [globals]="block" [children]="block.children ?? []"></ngx-decaf-renderer>
     </ng-container>
   }
 </aside>

@@ -28,7 +28,7 @@ import { DocsPluginRegistry } from "./registry";
  * Usage:
  * ```html
  * <ng-container *docsSlot="docSlot('docs.header', headerBlock)">
- *   <ngx-decaf-component-renderer [tag]="headerBlock.tag" [globals]="headerBlock" />
+ *   <ngx-decaf-renderer [tag]="headerBlock.tag" [globals]="headerBlock" [children]="headerBlock.children ?? []" />
  * </ng-container>
  * ```
  * @directive DocsSlot

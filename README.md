@@ -49,7 +49,7 @@ in the pipeline.
 The package ships:
 
 - a `decaf docs` cli-module for `@decaf-ts/cli` with `init`, `snapshot`, and `build`
-  commands;
+  commands plus `plugin create` / `plugin list` for installable plugins;
 - a static-site renderer that emits a real HTML document per page plus a compact page
   index, and a runtime that bulk-hydrates only that index for navigation and search;
 - a Docker image that runs the CLI as a non-root user against mounted source and output
@@ -85,8 +85,9 @@ npm install --save-dev @decaf-ts/docaf
 npm install --save-dev @decaf-ts/cli
 ```
 
-Every option is a CLI argument - there is no configuration file. Validate the source
-selection, take a target-independent snapshot, and build the site:
+Every option is a CLI argument - there is no configuration file. The only package.json
+setting is the optional `docaf.plugins` plugin allowlist (or pass `--plugin`). Validate
+the source selection, take a target-independent snapshot, and build the site:
 
 ```bash
 npx docaf init --tsconfig ./tsconfig.json --include "src/**/*.ts"
@@ -108,11 +109,15 @@ directory; it never writes a config file.
 docaf init [options]
 docaf snapshot [options]
 docaf build [options]
+docaf plugin create <id> [options]
+docaf plugin list [options]
 
 # same commands through the decaf CLI host
 decaf docs init [options]
 decaf docs snapshot [options]
 decaf docs build [options]
+decaf docs plugin create <id> [options]
+decaf docs plugin list [options]
 ```
 
 | Command | What it does |
@@ -120,8 +125,12 @@ decaf docs build [options]
 | `init` | Validates the source selection and creates the snapshot directory. It never writes a config file. |
 | `snapshot` | Extracts the sources, publishes the documentation, and writes `.decaf-docs/snapshot.json` plus `.decaf-docs/build-cache.json`. No renderer runs. |
 | `build` | Takes (or reuses) a snapshot, then builds the selected renderer targets. |
+| `plugin create <id>` | Scaffolds an installable docaf plugin package (`--allowlist` adds it to `docaf.plugins`); see [PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md). |
+| `plugin list` | Prints the effective plugin allowlist with resolved ids/versions. |
 
-Every command accepts the same source and target options:
+`init`, `snapshot`, and `build` accept the same source and target options (the plugin
+commands take their own options documented in [CLI.md](./CLI.md) and
+[PLUGIN-AUTHORING.md](./PLUGIN-AUTHORING.md)):
 
 - `--tsconfig <path>` - `tsconfig.json` for the documented sources (default `./tsconfig.json`).
 - `--include <patterns...>` - source include globs, space or comma separated (default `src/**/*.ts`).
@@ -139,6 +148,7 @@ Every command accepts the same source and target options:
 - `--storybook-base-path <path>` - Story URL prefix for Storybook iframes, independent of `--base-href` (defaults to `<base-href>/storybook`).
 - `--logo <path-or-url>`, `--title <text>`, `--nav-link <label=url...>`, `--tracking-code <html>`, `--static-files <paths...>`, `--css <paths...>` - site customization and theming.
 - `--tutorials <paths...>` - Markdown/JSON tutorial files or directories (directories are read recursively; Markdown front matter supports `name`, `title`, `description`, `parent`, and `order`).
+- `--plugin <spec>` / `--plugin-config <json>` - explicit plugin allowlist entry (repeatable, `!` disables a default) and JSON props passed to each plugin `setup`.
 - `--plugins`, `--extractors`, `--theme`, `--layout` - TDS-compatibility values; see [CLI.md](./CLI.md).
 
 Each target builds in a staging directory and is moved into its output directory only
@@ -419,7 +429,7 @@ the ESM parcel.
 | BetterDocs | docaf equivalent |
 | --- | --- |
 | `npm install --save-dev better-docs` | `npm install --save-dev @decaf-ts/docaf @decaf-ts/cli` |
-| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx jsdoc -c ./workdocs/jsdocs.json -t ./node_modules/@decaf-ts/docaf/jsdoc` (Node >= 20.19 compatibility shim) or `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
+| `jsdoc your-file.js -t ./node_modules/better-docs` | `npx jsdoc -c ./jsdoc.json -t ./node_modules/@decaf-ts/docaf/jsdoc` (point `-c` at your JSDoc config; Node >= 20.19 compatibility shim) or `npx decaf docs build --tsconfig ./tsconfig.json --include "src/**/*.ts"` |
 | `"script": { "docs": "jsdoc -c jsdoc.json" }` | `"script": { "docs": "decaf docs build" }` |
 | `jsdoc.json` `"opts": { "template": "node_modules/better-docs" }` | `"opts": { "template": "./node_modules/@decaf-ts/docaf/jsdoc" }` (Node >= 20.19 compatibility shim) or no template setting for `decaf docs` |
 | `jsdoc.json` `source.include` / `includePattern` | `--include` / `--exclude` globs |
@@ -438,7 +448,7 @@ ignored. Use `-t ./node_modules/@decaf-ts/docaf/jsdoc` on Node >= 20.19 (the Ang
 range `^20.19.0 || ^22.12.0 || >=24.0.0`); the package-root alias works on the same range.
 `decaf docs build` remains the canonical path.
 
-The three commands are `init`, `snapshot`, and `build`:
+The core commands are `init`, `snapshot`, and `build` (plus the plugin scaffold/inspection commands `plugin create` and `plugin list` documented in [docaf Extras](./workdocs/6b-DocafExtras.md)):
 
 ```bash
 npx decaf docs init --tsconfig ./tsconfig.json --include "src/**/*.ts"
@@ -1003,7 +1013,7 @@ docaf plugin list [options]
 | `plugin create <id>` | Scaffolds an installable docaf plugin package (manifest, peers, panel/page/theme/locale/generator examples). `--allowlist` adds it to `docaf.plugins`; it never installs or builds. |
 | `plugin list` | Prints the effective allowlist (default bundled plugins plus project `docaf.plugins` and `--plugin` entries) with resolved ids/versions. Resolves only listed entries; never scans `node_modules` or enables anything. |
 
-All three commands accept the source, customization, and target options below.
+The `init`, `snapshot`, and `build` commands accept the source, customization, and target options below; `plugin create` and `plugin list` take their own options.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
@@ -1107,9 +1117,10 @@ Configuration and selection:
 | `DOCAF_CONFIG_TARGET_INVALID` | Invalid renderer target value (`--output`, `--routing`, `--configuration`, `--base-href`) |
 | `DOCAF_CONFIG_TSCONFIG_MISSING` | `--tsconfig` path does not exist |
 | `DOCAF_CONFIG_TSCONFIG_INVALID` | tsconfig cannot be parsed or converted |
-| `DOCAF_CONFIG_PLUGINS` / `DOCAF_PLUGIN_UNSUPPORTED` | Malformed or unknown plugin names |
-| `DOCAF_CONFIG_EXTRACTORS` / `DOCAF_COMPONENT_EXTRACTOR_UNSUPPORTED` | Malformed or unknown component extractors |
-| `DOCAF_CONFIG_STORAGE_UNSUPPORTED` / `DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED` | Unsupported storage adapter, snapshot format, schema version, or empty file name |
+| `DOCAF_PLUGIN_UNSUPPORTED` | Unknown plugin name passed to the TDS-compatibility `--plugins` option |
+| `DOCAF_COMPONENT_EXTRACTOR_UNSUPPORTED` | Unknown component extractor name |
+| `DOCAF_CONFIG_SNAPSHOT_UNSUPPORTED` | Empty or unsupported `--snapshot-file` / snapshot configuration |
+| `DOCAF_CONFIG_TUTORIALS` | Invalid tutorial file extension, missing path, or malformed tutorial/front matter |
 | `DOCAF_CONFIG_STORYBOOK` | Invalid `--storybook-url` / `--storybook-allow` value (must be `https`) |
 | `DOCAF_CONFIG_CUSTOMIZATION` | Invalid `--logo`, `--title`, or `--nav-link` value |
 | `DOCAF_NO_SOURCES` / `DOCAF_SOURCE_MISSING` | No source matched, or a selected source is missing |
@@ -1120,11 +1131,16 @@ Configuration and selection:
 | `DOCAF_SNAPSHOT_MUTATED` | A renderer modified the published snapshot |
 | `DOCAF_PACKAGE_ROOT` | The docaf package root could not be located; install it or set `DOCAF_PACKAGE_ROOT` |
 | `DOCAF_PLUGIN_PEER_MISMATCH` | A plugin's `@angular/core` or `@decaf-ts/ui-decorators` peer range excludes the docaf host version |
-| `DOCAF_PLUGIN_MANIFEST_INVALID` | Missing/invalid `decaf.plugin` manifest or unsupported `apiVersion` |
+| `DOCAF_PLUGIN_MANIFEST_INVALID` / `DOCAF_PLUGIN_MANIFEST_UNREADABLE` | Missing/invalid `decaf.plugin` manifest, unsupported `apiVersion`, or unreadable package manifest |
 | `DOCAF_PLUGIN_ENTRY_MISSING` / `DOCAF_PLUGIN_ENTRY_INVALID` | The plugin entry is missing or escapes its package |
 | `DOCAF_PLUGIN_PACKAGE_NOT_FOUND` / `DOCAF_PLUGIN_SPEC_INVALID` | An allowlist entry is not installed or is not a valid package name/path |
+| `DOCAF_PLUGIN_PROJECT_LIST_INVALID` | `package.json` `docaf.plugins` is not an array of non-empty strings |
+| `DOCAF_PLUGIN_CONFIG_INVALID` | `--plugin-config` is not valid JSON or not an object |
+| `DOCAF_PLUGIN_DUPLICATE_ID` | Two allowlisted plugins declare the same manifest id |
+| `DOCAF_PLUGIN_RESOLVE_FAILED` / `DOCAF_PLUGIN_LOAD_FAILED` / `DOCAF_PLUGIN_SETUP_FAILED` | The plugin could not be resolved, imported, or its `setup` threw |
+| `DOCAF_PLUGIN_ASSET_INVALID` / `DOCAF_PLUGIN_ASSET_MISSING` | A plugin theme/locale asset is invalid, escapes the plugin package, or is missing |
 | `DOCAF_PLUGIN_GENERATOR_HANDLER_MISSING` | A `generator` contribution names a `handler` that is not an exported constructable class in the plugin entry |
-| `DOCAF_PLUGIN_SCAFFOLD_*` | `docaf plugin create` rejected the id/capabilities or the target directory is not empty |
+| `DOCAF_PLUGIN_SCAFFOLD_*` | `docaf plugin create` rejected the id/capabilities/allowlist or the target directory is not empty |
 
 Extraction and publication:
 
@@ -1682,8 +1698,9 @@ site or the end-to-end UI suite.
 ### Storybook
 
 The Angular renderer's components ship a colocated [Storybook](https://storybook.js.org/)
-catalog. Every component under `src/for-angular/` has a `*.stories.ts` CSF file beside it,
-and the `@story <relative path>` / `@story-export <name>` doclet tags on a component point at
+catalog. Every component under `src/for-angular/` (including the plugin components and the
+page host) has a `*.stories.ts` CSF file beside it; directives such as `DocsMermaidDirective`
+are not story components. The `@story <relative path>` / `@story-export <name>` doclet tags on a component point at
 those files (`@story-export` defaults to `Default`) so a generated API page can embed the
 matching story. The full `@story` pipeline and the `--storybook-url` / `--storybook-allow`
 build flags are covered in [docaf Extras](./workdocs/6b-DocafExtras.md).

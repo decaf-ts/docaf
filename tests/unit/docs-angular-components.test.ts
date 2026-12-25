@@ -33,9 +33,9 @@ jest.mock("@angular/router", () => ({
 
 jest.mock("@decaf-ts/for-angular", () => {
   class LayoutComponent {}
-  class ComponentRendererComponent {}
+  class DcfRendererComponent {}
   class NgxRenderingEngine {}
-  return { LayoutComponent, ComponentRendererComponent, NgxRenderingEngine };
+  return { LayoutComponent, DcfRendererComponent, NgxRenderingEngine };
 });
 
 import {

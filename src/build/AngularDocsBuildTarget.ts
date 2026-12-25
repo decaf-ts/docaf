@@ -1157,7 +1157,27 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
       ? sourceRoot
       : path.join(this.packageRoot, "lib", "esm");
     const extension = hasSource ? ".ts" : ".js";
-    const paths = {
+    const requireFromProject = createRequire(
+      path.join(context.projectRoot, "package.json")
+    );
+    const requireFromPackage = createRequire(
+      path.join(this.packageRoot, "package.json")
+    );
+    const angularScopeRoot = path.dirname(
+      path.dirname(
+        this.resolveDependency(
+          requireFromProject,
+          requireFromPackage,
+          "@angular/core"
+        )
+      )
+    );
+    const stagedForAngular = await this.stageLinkedForAngular(
+      appDir,
+      requireFromProject,
+      requireFromPackage
+    );
+    const paths: Record<string, string[]> = {
       "@decaf-ts/docaf": [
         explicitRelative(appDir, path.join(libraryRoot, `index${extension}`)),
       ],
@@ -1170,7 +1190,15 @@ export class AngularDocsBuildTarget implements DocsBuildTarget {
           path.join(libraryRoot, "for-angular", `index${extension}`)
         ),
       ],
+      "@angular/*": [
+        explicitRelative(appDir, path.join(angularScopeRoot, "*")),
+      ],
     };
+    if (stagedForAngular) {
+      paths["@decaf-ts/for-angular"] = [
+        explicitRelative(appDir, stagedForAngular),
+      ];
+    }
 
     const angularJson = {
       version: 1,
@@ -1325,7 +1353,7 @@ import {
 } from "@angular/router";
 import { TranslateLoader } from "@ngx-translate/core";
 import { of } from "rxjs";
-import { provideIonicAngular, IonicRouteStrategy } from "@ionic/angular/standalone";
+import { provideIonicAngular, IonicRouteStrategy } from "@ionic/angular";
 import { provideDecafI18nConfig } from "@decaf-ts/for-angular";
 import {
   DOCS_ANGULAR_PLUGINS as DOCS_ANGULAR_PLUGINS_TOKEN,
@@ -1745,6 +1773,135 @@ export const routes: Routes = [
       "",
     ];
     return lines.join("\n");
+  }
+
+  private resolveRequiredPackageRoot(
+    requireFrom: NodeRequire,
+    spec: string
+  ): string | undefined {
+    try {
+      return path.dirname(
+        realpathSync(requireFrom.resolve(`${spec}/package.json`))
+      );
+    } catch {
+      // Fall back to resolving the package entry point.
+    }
+    try {
+      let current = path.dirname(realpathSync(requireFrom.resolve(spec)));
+      while (current !== path.dirname(current)) {
+        if (existsSync(path.join(current, "package.json"))) return current;
+        current = path.dirname(current);
+      }
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
+
+  private async stageLinkedForAngular(
+    appDir: string,
+    requireFromProject: NodeRequire,
+    requireFromPackage: NodeRequire
+  ): Promise<string | undefined> {
+    const forAngularPackageJson = this.resolveDependency(
+      requireFromProject,
+      requireFromPackage,
+      "@decaf-ts/for-angular"
+    );
+    const forAngularRoot = path.dirname(forAngularPackageJson);
+    const consumerAngularRoot =
+      this.resolveRequiredPackageRoot(requireFromProject, "@angular/core") ??
+      this.resolveRequiredPackageRoot(requireFromPackage, "@angular/core");
+    const forAngularRequire = createRequire(forAngularPackageJson);
+    const forAngularAngularRoot = this.resolveRequiredPackageRoot(
+      forAngularRequire,
+      "@angular/core"
+    );
+    if (
+      !consumerAngularRoot ||
+      !forAngularAngularRoot ||
+      consumerAngularRoot === forAngularAngularRoot
+    ) {
+      return undefined;
+    }
+    const fesmPath = path.join(
+      forAngularRoot,
+      "fesm2022",
+      "decaf-ts-for-angular.mjs"
+    );
+    const typesPath = path.join(
+      forAngularRoot,
+      "types",
+      "decaf-ts-for-angular.d.ts"
+    );
+    if (
+      !existsSync(path.join(forAngularRoot, "package.json")) ||
+      !existsSync(fesmPath) ||
+      !existsSync(typesPath)
+    ) {
+      return undefined;
+    }
+    const stageRoot = path.join(appDir, ".docaf-deps");
+    const stagedForAngular = path.join(stageRoot, "for-angular");
+    await fs.rm(stageRoot, { recursive: true, force: true });
+    await fs.mkdir(path.join(stagedForAngular, "fesm2022"), {
+      recursive: true,
+    });
+    await fs.mkdir(path.join(stagedForAngular, "types"), {
+      recursive: true,
+    });
+    await fs.copyFile(
+      fesmPath,
+      path.join(stagedForAngular, "fesm2022", "decaf-ts-for-angular.mjs")
+    );
+    await fs.copyFile(
+      typesPath,
+      path.join(stagedForAngular, "types", "decaf-ts-for-angular.d.ts")
+    );
+    const manifest = JSON.parse(
+      await fs.readFile(forAngularPackageJson, "utf8")
+    ) as {
+      name?: string;
+      dependencies?: Record<string, string>;
+      peerDependencies?: Record<string, string>;
+      [key: string]: unknown;
+    };
+    const stagedName = `@decaf-ts/docaf-staged-for-angular-${createHash("sha256")
+      .update(appDir)
+      .digest("hex")
+      .slice(0, 12)}`;
+    await fs.writeFile(
+      path.join(stagedForAngular, "package.json"),
+      `${JSON.stringify({ ...manifest, name: stagedName }, null, 2)}\n`,
+      "utf8"
+    );
+    const dependencies = [
+      ...new Set([
+        ...Object.keys(manifest.dependencies ?? {}),
+        ...Object.keys(manifest.peerDependencies ?? {}),
+      ]),
+    ];
+    const stagedModules = path.join(stageRoot, "node_modules");
+    await fs.mkdir(stagedModules, { recursive: true });
+    for (const dependency of dependencies) {
+      const fromConsumer =
+        this.resolveRequiredPackageRoot(requireFromProject, dependency) ??
+        this.resolveRequiredPackageRoot(requireFromPackage, dependency);
+      if (fromConsumer) continue;
+      const dependencyRoot = this.resolveRequiredPackageRoot(
+        forAngularRequire,
+        dependency
+      );
+      if (!dependencyRoot) continue;
+      const linkPath = path.join(stagedModules, dependency);
+      await fs.mkdir(path.dirname(linkPath), { recursive: true });
+      try {
+        await fs.symlink(dependencyRoot, linkPath, "dir");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
+    return stagedForAngular;
   }
 
   private async ensureDependencies(appDir: string): Promise<void> {

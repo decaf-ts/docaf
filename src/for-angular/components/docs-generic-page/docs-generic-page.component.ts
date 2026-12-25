@@ -1,5 +1,5 @@
 import { Component } from "@angular/core";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { DocsPageBase } from "../docs-page-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
 import { DocsClassPageComponent } from "../docs-class-page/docs-class-page.component";
@@ -30,7 +30,7 @@ import { DocsTutorialPageComponent } from "../docs-tutorial-page/docs-tutorial-p
   standalone: true,
   imports: [
     DocsSlot,
-    ComponentRendererComponent,
+    DcfRendererComponent,
     DocsClassPageComponent,
     DocsComponentPageComponent,
     DocsHomePageComponent,

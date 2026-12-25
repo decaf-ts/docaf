@@ -14,7 +14,7 @@ import {
 import { Model as DecafModel } from "@decaf-ts/decorator-validation";
 import type { ModelConstructor } from "@decaf-ts/decorator-validation";
 import {
-  ModelRendererComponent,
+  DcfRendererComponent,
   NgxRenderingEngine,
 } from "@decaf-ts/for-angular";
 import type { PanelContribution } from "@decaf-ts/ui-decorators/plugin";
@@ -188,10 +188,10 @@ export class DocsContributionComponent implements OnDestroy {
     } catch {
       instance = new constructor();
     }
-    const metadata = reflectComponentType(ModelRendererComponent);
+    const metadata = reflectComponentType(DcfRendererComponent);
     if (!metadata) throw new Error("Model renderer metadata unavailable");
     NgxRenderingEngine.createComponent(
-      ModelRendererComponent,
+      DcfRendererComponent,
       { model: instance },
       this.injector,
       metadata,

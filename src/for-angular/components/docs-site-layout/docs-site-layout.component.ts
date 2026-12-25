@@ -1,5 +1,5 @@
 import { Component } from "@angular/core";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { DocsElements } from "../../../ui/rendering/DocsSemanticTags";
 import { DocsBlockBase } from "../docs-block-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
@@ -23,7 +23,7 @@ import { DocsSearchPaletteComponent } from "../docs-search/docs-search.component
   selector: "docs-site-layout",
   standalone: true,
   imports: [
-    ComponentRendererComponent,
+    DcfRendererComponent,
     DocsMermaidDirective,
     DocsSearchPaletteComponent,
     DocsSlot,

@@ -1,5 +1,5 @@
 import { Component } from "@angular/core";
-import { ComponentRendererComponent } from "@decaf-ts/for-angular";
+import { DcfRendererComponent } from "@decaf-ts/for-angular";
 import { renderMarkdown } from "../docs-shared";
 import { DocsBlockBase } from "../docs-block-base";
 import { DocsSlot } from "../../plugins/docs-slot.directive";
@@ -22,7 +22,7 @@ import { DocsSlot } from "../../plugins/docs-slot.directive";
   standalone: true,
   imports: [
     DocsSlot,
-    ComponentRendererComponent
+    DcfRendererComponent
   ],
   templateUrl: "./docs-symbol.component.html",
   styleUrl: "./docs-symbol.component.css",

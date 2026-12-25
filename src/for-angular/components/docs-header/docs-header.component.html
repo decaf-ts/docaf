@@ -3,7 +3,7 @@
     @if (brandBlock) {
       <div class="docs-site-brand">
         <ng-container *docsSlot="leafSlot(brandBlock)">
-          <ngx-decaf-component-renderer [tag]="brandBlock.tag" [globals]="brandBlock"></ngx-decaf-component-renderer>
+          <ngx-decaf-renderer [tag]="brandBlock.tag" [globals]="brandBlock" [children]="brandBlock.children ?? []"></ngx-decaf-renderer>
         </ng-container>
       </div>
     }
@@ -12,7 +12,7 @@
     }
     @for (block of extraBlocks; track $index) {
       <ng-container *docsSlot="leafSlot(block)">
-        <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="block.tag" [globals]="block" [children]="block.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     }
     <nav class="docs-header-nav" aria-label="Documentation links">

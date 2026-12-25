@@ -228,7 +228,7 @@ describe("generic docs page source dispatch", () => {
       fallbackAt
     );
     const rendererAt = template.indexOf(
-      '<ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"',
+      '<ngx-decaf-renderer [tag]="block.tag" [globals]="block" [children]="block.children ?? []"',
       loopAt
     );
 
@@ -267,7 +267,7 @@ describe("docs page host source", () => {
     expect(host.hasInlineStyles).toBe(false);
     expect(host.template.trim().length).toBeGreaterThan(0);
     expect(host.style.trim().length).toBeGreaterThan(0);
-    expect(host.template).toContain("ngx-decaf-model-renderer");
+    expect(host.template).toContain("ngx-decaf-renderer");
   });
 
   it("lives in routing/docs-page-host and is exported from the new entrypoint", () => {

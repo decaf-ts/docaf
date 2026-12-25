@@ -27,7 +27,7 @@ jest.mock("@angular/core", () => {
 });
 
 jest.mock("@decaf-ts/for-angular", () => {
-  class ModelRendererComponent {}
+  class DcfRendererComponent {}
 
   class NgxRenderingEngine {
     static calls: unknown[][] = [];
@@ -42,7 +42,7 @@ jest.mock("@decaf-ts/for-angular", () => {
     }
   }
 
-  return { ModelRendererComponent, NgxRenderingEngine };
+  return { DcfRendererComponent, NgxRenderingEngine };
 });
 
 jest.mock("@decaf-ts/decorator-validation", () => {

@@ -2,32 +2,32 @@
   @if (breadcrumbsBlock) {
     <div class="docs-page-breadcrumbs">
       <ng-container *docsSlot="docSlot('docs.breadcrumbs', breadcrumbsBlock)">
-        <ngx-decaf-component-renderer [tag]="breadcrumbsBlock.tag" [globals]="breadcrumbsBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="breadcrumbsBlock.tag" [globals]="breadcrumbsBlock" [children]="breadcrumbsBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     </div>
   }
   @if (symbolBlock) {
     <div class="docs-page-symbol">
       <ng-container *docsSlot="docSlot('docs.symbol', symbolBlock)">
-        <ngx-decaf-component-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="symbolBlock.tag" [globals]="symbolBlock" [children]="symbolBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     </div>
   }
   @if (sectionsBlock) {
     <div class="docs-page-sections">
       <ng-container *docsSlot="docSlot('docs.sections', sectionsBlock)">
-        <ngx-decaf-component-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock"></ngx-decaf-component-renderer>
+        <ngx-decaf-renderer [tag]="sectionsBlock.tag" [globals]="sectionsBlock" [children]="sectionsBlock.children ?? []"></ngx-decaf-renderer>
       </ng-container>
     </div>
   }
   @if (relatedBlock) {
     <ng-container *docsSlot="docSlot('docs.related', relatedBlock)">
-      <ngx-decaf-component-renderer [tag]="relatedBlock.tag" [globals]="relatedBlock"></ngx-decaf-component-renderer>
+      <ngx-decaf-renderer [tag]="relatedBlock.tag" [globals]="relatedBlock" [children]="relatedBlock.children ?? []"></ngx-decaf-renderer>
     </ng-container>
   }
   @for (block of extraBlocks; track $index) {
     <ng-container *docsSlot="leafSlot(block)">
-      <ngx-decaf-component-renderer [tag]="block.tag" [globals]="block"></ngx-decaf-component-renderer>
+      <ngx-decaf-renderer [tag]="block.tag" [globals]="block" [children]="block.children ?? []"></ngx-decaf-renderer>
     </ng-container>
   }
 </article>
