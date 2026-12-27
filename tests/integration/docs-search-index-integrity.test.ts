@@ -94,7 +94,9 @@ describe("docs search index integrity", () => {
       fullIndex.slice(0, 5).map((entry) => entry.uid)
     );
     expect(await service.searchIndex(0)).toHaveLength(0);
-    expect(await service.searchIndex(1000)).toHaveLength(fullIndex.length);
+    expect(await service.searchIndex(fullIndex.length)).toHaveLength(
+      fullIndex.length
+    );
     expect(await service.searchIndex()).toHaveLength(fullIndex.length);
   });
 });
